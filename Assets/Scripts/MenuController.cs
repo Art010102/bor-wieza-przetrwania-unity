@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
@@ -65,15 +66,9 @@ public class MenuController : MonoBehaviour
             GoogleAuth.Instance.OnSignInChanged += OnGoogleSignInChanged;
         RefreshTexts();
 
-        if (_startFreshAfterReload)
-        {
-            _startFreshAfterReload = false;
-            BeginGame();
-        }
-        else
-        {
-            ShowMainMenu();
-        }
+        // Menu panel waits under the loading screen; entrance runs
+        // from OnWorldReady once the island backdrop is live.
+        ShowMainMenu(animate: false);
     }
 
     private void OnDestroy()
@@ -83,22 +78,96 @@ public class MenuController : MonoBehaviour
             GoogleAuth.Instance.OnSignInChanged -= OnGoogleSignInChanged;
     }
 
-    public void ShowMainMenu()
+    public void ShowMainMenu() => ShowMainMenu(animate: true);
+
+    private void ShowMainMenu(bool animate)
     {
         if (MainMenuPanel != null) MainMenuPanel.SetActive(true);
         if (SettingsPanel != null) SettingsPanel.SetActive(false);
         if (HowToPanel != null) HowToPanel.SetActive(false);
         Time.timeScale = 0f;
         if (GameManager.Instance != null) GameManager.Instance.GameStarted = false;
+        if (animate) PlayEntrance();
+    }
+
+    /// <summary>Map preload finished: live island backdrop, entrance.</summary>
+    public void OnWorldReady()
+    {
+        if (_startFreshAfterReload)
+        {
+            _startFreshAfterReload = false;
+            BeginGame();
+            return;
+        }
+        MenuBackdrop.Instance.SetActive(true);
+        FadeGradientToVignette();
+        PlayEntrance();
+    }
+
+    // Gradient overlay fades to a soft vignette so the 3D island
+    // shows through while title and buttons stay legible.
+    private void FadeGradientToVignette()
+    {
+        if (MainMenuPanel == null) return;
+        Transform grad = MainMenuPanel.transform.Find("GradientOverlay");
+        if (grad == null) return;
+        Image img = grad.GetComponent<Image>();
+        if (img == null) return;
+        UiTween.Run(GradientRoutine(img));
+    }
+
+    private IEnumerator GradientRoutine(Image img)
+    {
+        float t = 0f;
+        const float duration = 1.4f;
+        while (t < duration)
+        {
+            t += Time.unscaledDeltaTime;
+            float e = UiTween.EaseOutCubic(Mathf.Clamp01(t / duration));
+            img.color = new Color(1f, 1f, 1f, Mathf.Lerp(1f, 0.38f, e));
+            yield return null;
+        }
+    }
+
+    /// <summary>Staggered title and button entrance, Genshin style.</summary>
+    private void PlayEntrance()
+    {
+        if (MainMenuPanel == null) return;
+        int index = 0;
+        foreach (Transform child in MainMenuPanel.transform)
+        {
+            if (child.name == "GradientOverlay") continue;
+            RectTransform rt = child.GetComponent<RectTransform>();
+            if (rt == null) continue;
+            UiTween.RiseIn(rt, delay: 0.10f + index * 0.08f,
+                duration: 0.6f, rise: child.name == "TitleText" ? 26f : 48f);
+            index++;
+        }
     }
 
     private void BeginGame()
     {
-        if (MainMenuPanel != null) MainMenuPanel.SetActive(false);
-        if (SettingsPanel != null) SettingsPanel.SetActive(false);
-        if (HowToPanel != null) HowToPanel.SetActive(false);
-        Time.timeScale = 1f;
-        if (GameManager.Instance != null) GameManager.Instance.GameStarted = true;
+        StartCoroutine(BeginGameRoutine());
+    }
+
+    private IEnumerator BeginGameRoutine()
+    {
+        // Fade through dark into gameplay, camera blends from the
+        // menu orbit to hero framing, HUD elements slide in.
+        yield return LoadingScreen.Instance.FadeThrough(() =>
+        {
+            if (MainMenuPanel != null) MainMenuPanel.SetActive(false);
+            if (SettingsPanel != null) SettingsPanel.SetActive(false);
+            if (HowToPanel != null) HowToPanel.SetActive(false);
+            MenuBackdrop.Instance.SetActive(false);
+            Time.timeScale = 1f;
+            if (GameManager.Instance != null)
+            {
+                GameManager.Instance.GameStarted = true;
+                if (GameManager.Instance.Hud != null)
+                    GameManager.Instance.Hud.PlayEntrance();
+            }
+        });
     }
 
     // ---- Button handlers (wired in SceneBuilder) ----
@@ -119,20 +188,23 @@ public class MenuController : MonoBehaviour
     public void OnOpenSettings()
     {
         if (MainMenuPanel != null) MainMenuPanel.SetActive(false);
-        if (SettingsPanel != null) SettingsPanel.SetActive(true);
+        UiTween.Sheet(SettingsPanel, true, new Vector2(0f, -90f));
     }
 
     public void OnOpenHowTo()
     {
         if (MainMenuPanel != null) MainMenuPanel.SetActive(false);
-        if (HowToPanel != null) HowToPanel.SetActive(true);
+        UiTween.Sheet(HowToPanel, true, new Vector2(0f, -90f));
     }
 
     public void OnBackToMenu()
     {
-        if (SettingsPanel != null) SettingsPanel.SetActive(false);
-        if (HowToPanel != null) HowToPanel.SetActive(false);
+        if (SettingsPanel != null && SettingsPanel.activeSelf)
+            UiTween.Sheet(SettingsPanel, false, new Vector2(0f, -90f));
+        if (HowToPanel != null && HowToPanel.activeSelf)
+            UiTween.Sheet(HowToPanel, false, new Vector2(0f, -90f));
         if (MainMenuPanel != null) MainMenuPanel.SetActive(true);
+        PlayEntrance();
     }
 
     public void OnGoogleButton()

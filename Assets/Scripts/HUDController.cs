@@ -316,7 +316,7 @@ public class HUDController : MonoBehaviour
     public void OnToggleBuildMenu()
     {
         bool show = BuildMenuPanel != null && !BuildMenuPanel.activeSelf;
-        if (BuildMenuPanel != null) BuildMenuPanel.SetActive(show);
+        UiTween.Sheet(BuildMenuPanel, show, new Vector2(0f, -260f));
         if (show)
         {
             if (PlanPanel != null) PlanPanel.SetActive(false);
@@ -328,7 +328,7 @@ public class HUDController : MonoBehaviour
     public void OnTogglePlan()
     {
         bool show = PlanPanel != null && !PlanPanel.activeSelf;
-        if (PlanPanel != null) PlanPanel.SetActive(show);
+        UiTween.Sheet(PlanPanel, show, new Vector2(0f, -120f));
         if (show)
         {
             if (BuildMenuPanel != null) BuildMenuPanel.SetActive(false);
@@ -340,7 +340,7 @@ public class HUDController : MonoBehaviour
     public void OnToggleInventory()
     {
         bool show = InventoryPanel != null && !InventoryPanel.activeSelf;
-        if (InventoryPanel != null) InventoryPanel.SetActive(show);
+        UiTween.Sheet(InventoryPanel, show, new Vector2(0f, -120f));
         if (show)
         {
             if (BuildMenuPanel != null) BuildMenuPanel.SetActive(false);
@@ -401,6 +401,28 @@ public class HUDController : MonoBehaviour
 
     public void ShowPause(bool show)
     {
-        if (PausePanel != null) PausePanel.SetActive(show);
+        if (PausePanel == null) return;
+        if (show) UiTween.Sheet(PausePanel, true, new Vector2(0f, -70f), 0.32f);
+        else PausePanel.SetActive(false);
+    }
+
+    /// <summary>
+    /// HUD entrance at game start: widgets rise in with a short
+    /// stagger, Genshin style. Widgets live as canvas siblings;
+    /// panels and menu are skipped.
+    /// </summary>
+    public void PlayEntrance()
+    {
+        int index = 0;
+        foreach (Transform child in transform)
+        {
+            string n = child.name;
+            if (n.EndsWith("Panel") || n == "GradientOverlay") continue;
+            RectTransform rt = child.GetComponent<RectTransform>();
+            if (rt == null) continue;
+            UiTween.RiseIn(rt, delay: 0.05f + index * 0.035f,
+                duration: 0.5f, rise: 34f);
+            index++;
+        }
     }
 }

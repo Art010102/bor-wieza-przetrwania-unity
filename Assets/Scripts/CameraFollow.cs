@@ -19,7 +19,14 @@ public class CameraFollow : MonoBehaviour
 
     public static float ActiveYaw { get; private set; }
 
+    /// <summary>True on the main menu: slow cinematic orbit of the island.</summary>
+    public static bool MenuMode { get; set; }
+
     private float _yaw;
+    private float _menuAngle;
+    private float _menuBlend;
+    private Vector3 _orbitPos;
+    private Vector3 _orbitLook;
 
     private void Start()
     {
@@ -37,6 +44,30 @@ public class CameraFollow : MonoBehaviour
 
     private void LateUpdate()
     {
+        // Menu backdrop: orbit the island slowly, hero idle in frame.
+        // Blend factor eases between orbit pose and gameplay framing
+        // so starting the game is one continuous camera move.
+        _menuBlend = Mathf.MoveTowards(_menuBlend, MenuMode ? 1f : 0f,
+            Time.unscaledDeltaTime / 1.6f);
+        if (_menuBlend > 0.001f)
+        {
+            _menuAngle += Time.unscaledDeltaTime * 0.045f;
+            float radius = 58f;
+            Vector3 orbitPos = new Vector3(
+                Mathf.Sin(_menuAngle) * radius, 30f,
+                Mathf.Cos(_menuAngle) * radius);
+            Vector3 look = new Vector3(0f, 2f, 0f);
+            if (_menuBlend >= 0.999f)
+            {
+                transform.position = orbitPos;
+                transform.LookAt(look);
+                return;
+            }
+            // Partial blend falls through to gameplay pose below and
+            // mixes the two poses at the end of LateUpdate.
+            _orbitPos = orbitPos;
+            _orbitLook = look;
+        }
         if (Target == null) return;
 
         float targetYaw = Target.eulerAngles.y * Mathf.Deg2Rad;
@@ -52,6 +83,13 @@ public class CameraFollow : MonoBehaviour
             desired.y = Mathf.Max(desired.y,
                 TerrainHeight.GroundHeight(desired.x, desired.z) + 2.2f);
         transform.position = Vector3.Lerp(transform.position, desired, PositionSmooth * Time.deltaTime);
-        transform.LookAt(Target.position + Vector3.up * 1.2f);
+        Vector3 lookTarget = Target.position + Vector3.up * 1.2f;
+        if (_menuBlend > 0.001f)
+        {
+            float e = UiTween.EaseInOut(_menuBlend);
+            transform.position = Vector3.Lerp(transform.position, _orbitPos, e);
+            lookTarget = Vector3.Lerp(lookTarget, _orbitLook, e);
+        }
+        transform.LookAt(lookTarget);
     }
 }

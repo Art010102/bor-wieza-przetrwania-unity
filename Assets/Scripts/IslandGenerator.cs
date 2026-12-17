@@ -1,3 +1,5 @@
+using System;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -88,16 +90,33 @@ public class IslandGenerator : MonoBehaviour
     /// </summary>
     // Build stamp logged every Play so a screenshot proves which
     // code actually ran in the editor (stale-code rounds cost days).
-    public const string BuildStamp = "2026-12-17 terrain-textures v6";
+    public const string BuildStamp = "2026-12-17 studio-menu v7";
 
     public void BuildWorld()
     {
-        if (_built) return;
+        // Synchronous wrapper for any legacy caller: drives the
+        // stepped build to completion in one frame.
+        IEnumerator routine = BuildWorldAsync(null);
+        while (routine.MoveNext()) { }
+    }
+
+    /// <summary>
+    /// Stepped map preload with real progress for the loading
+    /// screen: terrain bake 0-0.45, water, population 0.5-1.
+    /// Yields between chunks so the loading animation animates.
+    /// The built island doubles as the main-menu backdrop.
+    /// </summary>
+    public IEnumerator BuildWorldAsync(Action<float> progress)
+    {
+        if (_built) { progress?.Invoke(1f); yield break; }
         _built = true;
         Debug.Log("Bor build " + BuildStamp + ": building world.");
-        BuildTerrain();
+        yield return BuildTerrainAsync(f => progress?.Invoke(f * 0.45f));
         BuildWater();
-        Populate();
+        progress?.Invoke(0.5f);
+        yield return null;
+        yield return PopulateAsync(f => progress?.Invoke(0.5f + f * 0.5f));
+        progress?.Invoke(1f);
     }
 
     // Grass/sand boundary: organic wobble around t=0.875 so the seam
@@ -108,7 +127,7 @@ public class IslandGenerator : MonoBehaviour
                       + 0.012f * Mathf.Sin(angle * 13f + 0.7f);
     }
 
-    private void BuildTerrain()
+    private IEnumerator BuildTerrainAsync(Action<float> progress)
     {
         // Bounds extent: shoreline factor peaks at about 1.19, so the
         // disc reaches about 105 units; 110 covers it.
@@ -127,7 +146,8 @@ public class IslandGenerator : MonoBehaviour
                 MatUtil.TerrainMaterial(MakeTerrainTexture(extent)));
             Debug.LogWarning("Bor: ground textures not present yet, using baked tint. " +
                              "BorAutoFetch downloads them on editor open.");
-            return;
+            progress?.Invoke(1f);
+            yield break;
         }
 
         // Slope/height blended bake (competitor approach: Genshin
@@ -142,9 +162,11 @@ public class IslandGenerator : MonoBehaviour
         // grass/sand discs if source textures are not CPU-readable.
         if (GroundTextures.BlendAvailable)
         {
-            try
+            // Bake catches its own failures (yield cannot live in try).
+            yield return BakeBlendedTerrainAsync(extent, progress);
+            if (_bakeResult != null)
             {
-                Texture2D baked = BakeBlendedTerrain(extent);
+                Texture2D baked = _bakeResult;
                 Mesh disc = BuildDiscMesh(
                     angle => 1f, RingSegments,
                     (x, z) => new Vector2(x / (2f * extent) + 0.5f,
@@ -165,13 +187,10 @@ public class IslandGenerator : MonoBehaviour
                 Debug.Log("Bor: terrain built with slope-blended bake " +
                           "(grass/dirt/scree/rock/sand, 2048, detail grain), plateauY=" +
                           PlateauHeight + " waterTopY=" + WaterLevel);
-                return;
+                progress?.Invoke(1f);
+                yield break;
             }
-            catch (System.Exception e)
-            {
-                Debug.LogWarning("Bor: terrain bake failed (" + e.Message +
-                                 "), using split grass/sand discs.");
-            }
+            Debug.LogWarning("Bor: terrain bake failed, using split grass/sand discs.");
         }
 
         // Fallback: grass disc inland, sand ring on the beach,
@@ -194,6 +213,7 @@ public class IslandGenerator : MonoBehaviour
 
         Debug.Log("Bor: terrain built with CC0 grass/sand textures (grass tile 3.5m, sand tile 6m), plateauY=" +
                   PlateauHeight + " waterTopY=" + WaterLevel);
+        progress?.Invoke(1f);
     }
 
     private static float Smooth01(float edge0, float edge1, float x)
@@ -210,17 +230,27 @@ public class IslandGenerator : MonoBehaviour
     /// patches, and the beach fades grass to dry then wet sand.
     /// Height/slope come from a precomputed grid for speed.
     /// </summary>
-    private Texture2D BakeBlendedTerrain(float extent)
+    private Texture2D _bakeResult;
+
+    private IEnumerator BakeBlendedTerrainAsync(float extent, Action<float> progress)
     {
+        _bakeResult = null;
         const int size = 2048;
         const int grid = 512;
         var heights = new float[(grid + 1) * (grid + 1)];
         for (int gy = 0; gy <= grid; gy++)
-        for (int gx = 0; gx <= grid; gx++)
         {
-            float wx = (gx / (float)grid - 0.5f) * 2f * extent;
-            float wz = (gy / (float)grid - 0.5f) * 2f * extent;
-            heights[gy * (grid + 1) + gx] = TerrainHeight.GroundHeight(wx, wz);
+            for (int gx = 0; gx <= grid; gx++)
+            {
+                float wx = (gx / (float)grid - 0.5f) * 2f * extent;
+                float wz = (gy / (float)grid - 0.5f) * 2f * extent;
+                heights[gy * (grid + 1) + gx] = TerrainHeight.GroundHeight(wx, wz);
+            }
+            if (gy % 64 == 0)
+            {
+                progress?.Invoke(gy / (float)grid * 0.15f);
+                yield return null;
+            }
         }
         float HeightAt(float wx, float wz)
         {
@@ -258,6 +288,11 @@ public class IslandGenerator : MonoBehaviour
         float cell = 2f * extent / grid;
         for (int y = 0; y < size; y++)
         {
+            if (y % 96 == 0)
+            {
+                progress?.Invoke(0.15f + y / (float)size * 0.85f);
+                yield return null;
+            }
             float wz = (y / (float)(size - 1) - 0.5f) * 2f * extent;
             for (int x = 0; x < size; x++)
             {
@@ -310,7 +345,8 @@ public class IslandGenerator : MonoBehaviour
         }
         tex.SetPixels32(px);
         tex.Apply();
-        return tex;
+        _bakeResult = tex;
+        progress?.Invoke(1f);
     }
 
     /// <summary>Neutral grain detail map (multiplied x2 by URP).</summary>
@@ -334,7 +370,8 @@ public class IslandGenerator : MonoBehaviour
         }
         tex.SetPixels32(px);
         tex.Apply();
-        return tex;
+        _bakeResult = tex;
+        progress?.Invoke(1f);
     }
 
     private void AddTerrainObject(string name, Mesh mesh, Material material)
@@ -485,7 +522,8 @@ public class IslandGenerator : MonoBehaviour
         }
         tex.SetPixels32(px);
         tex.Apply();
-        return tex;
+        _bakeResult = tex;
+        progress?.Invoke(1f);
     }
 
     private Color GroundColor(float t, float wx, float wz)
@@ -564,7 +602,7 @@ public class IslandGenerator : MonoBehaviour
         // Shader-less water animation: drift the texture offset and bob gently.
         if (_waterMaterial != null)
         {
-            _waterMaterial.SetTextureOffset("_BaseMap", new Vector2(Time.time * 0.013f, Time.time * 0.009f));
+            _waterMaterial.SetTextureOffset("_BaseMap", new Vector2(Time.unscaledTime * 0.013f, Time.unscaledTime * 0.009f));
         }
     }
 
@@ -594,7 +632,7 @@ public class IslandGenerator : MonoBehaviour
         return wrapper;
     }
 
-    private void Populate()
+    private IEnumerator PopulateAsync(Action<float> progress)
     {
         var species = new[] { TreeSpecies.Maple, TreeSpecies.Birch, TreeSpecies.Pine, TreeSpecies.Oak };
         bool useGlbTrees = ModelSlots.Has(ModelSlots.TreeSceneFile) || ModelSlots.Has(ModelSlots.TreesFile);
@@ -616,7 +654,13 @@ public class IslandGenerator : MonoBehaviour
             tree.transform.rotation = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
             ResourceNode.Attach(tree, ResourceKind.Wood, hits: 3, yieldPerHit: 1);
             _treePositions.Add(tree.transform.position);
+            if (i % 10 == 0)
+            {
+                progress?.Invoke(i / (float)TreeCount * 0.45f);
+                yield return null;
+            }
         }
+        progress?.Invoke(0.45f);
 
         // Palms on the beach ring.
         for (int i = 0; i < 14; i++)
@@ -678,8 +722,11 @@ public class IslandGenerator : MonoBehaviour
             }
         }
 
+        progress?.Invoke(0.58f);
+        yield return null;
         BuildRockOutcrops();
-        BuildGrassCover();
+        progress?.Invoke(0.66f);
+        yield return BuildGrassCoverAsync(f => progress?.Invoke(0.66f + f * 0.22f));
 
         // Harvestable grass tufts: fiber source (2 hits, 2 fiber in web version:
         // here 1 hit yields 2 to keep touch controls fast).
@@ -699,6 +746,7 @@ public class IslandGenerator : MonoBehaviour
             ResourceNode.Attach(tuft, ResourceKind.Fiber, hits: 1, yieldPerHit: 2);
         }
         Destroy(tuftPrefab);
+        progress?.Invoke(1f);
     }
 
     /// <summary>
@@ -790,7 +838,7 @@ public class IslandGenerator : MonoBehaviour
     /// at gameplay distance even where the texture is subtle.
     /// Harvestable fiber tufts stay separate objects in Populate.
     /// </summary>
-    private void BuildGrassCover()
+    private IEnumerator BuildGrassCoverAsync(Action<float> progress)
     {
         Color[] shades =
         {
@@ -809,6 +857,11 @@ public class IslandGenerator : MonoBehaviour
 
         for (int i = 0; i < GrassCoverCount; i++)
         {
+            if (i % 700 == 0)
+            {
+                progress?.Invoke(i / (float)GrassCoverCount);
+                yield return null;
+            }
             Vector2 p = RandomLandPoint(0.845f);
             float gy = GroundHeightAt(p);
             if (gy > 3.6f) continue; // bare rock on the peaks

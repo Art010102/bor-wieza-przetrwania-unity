@@ -397,7 +397,24 @@ public static class SceneBuilder
             centerAnchor: true, fontSize: 32, color: UiFactory.ChipTeal);
         menu.GoogleButtonText = FindLabel(googleBtn);
         UnityEventTools.AddVoidPersistentListener(googleBtn.onClick, menu.OnGoogleButton);
-        Text version = MakeLabel(main.transform, "v5", new Vector2(28f, -28f), TextAnchor.MiddleLeft, "VersionText");
+        // Subtitle under the ornament, Genshin title treatment.
+        Text subtitle = MakeCenterText(main.transform, "Wieża Przetrwania",
+            new Vector2(0f, 292f), new Vector2(900f, 64f), 36,
+            TextAnchor.MiddleCenter, "SubtitleText");
+        subtitle.color = UiFactory.TextDim;
+        // Language pill top-right on the title screen.
+        Button langBtn = MakeButton(main.transform, "Polski",
+            new Vector2(0f, 0f), new Vector2(300f, 84f),
+            centerAnchor: true, fontSize: 30, color: UiFactory.ChipTeal);
+        langBtn.gameObject.name = "Pill_Language";
+        RectTransform lrt = langBtn.GetComponent<RectTransform>();
+        lrt.anchorMin = lrt.anchorMax = new Vector2(1f, 1f);
+        lrt.pivot = new Vector2(1f, 1f);
+        lrt.anchoredPosition = new Vector2(-36f, -36f);
+        menu.LanguageCycleButton = langBtn;
+        menu.LanguageValueText = FindLabel(langBtn);
+        UnityEventTools.AddVoidPersistentListener(langBtn.onClick, menu.OnLanguageCycle);
+        Text version = MakeLabel(main.transform, "v7", new Vector2(28f, -28f), TextAnchor.MiddleLeft, "VersionText");
         version.fontSize = 20;
         version.color = UiFactory.TextDim;
         RectTransform vrt = version.GetComponent<RectTransform>();

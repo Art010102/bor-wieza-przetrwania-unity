@@ -41,6 +41,8 @@ public class GameManager : MonoBehaviour
     public GoogleAuth Auth;
 
     public bool IsPaused { get; private set; }
+    /// <summary>True once map preload finished; menu backdrop is live.</summary>
+    public bool WorldReady { get; private set; }
     /// <summary>False while the main menu is open; gameplay input checks this.</summary>
     public bool GameStarted { get; set; }
 
@@ -64,10 +66,20 @@ public class GameManager : MonoBehaviour
         if (Fishing == null) Fishing = FindAnyObjectByType<FishingSystem>();
         if (Auth == null) Auth = FindAnyObjectByType<GoogleAuth>();
 
-        // Real GLB models first: the island and the hero use them when present.
-        yield return ModelSlots.PreloadAll();
-
-        if (Island != null) Island.BuildWorld();
+        // Studio loading flow: loading screen with real progress
+        // while models preload and the map generates in steps.
+        // The finished island becomes the main-menu backdrop.
+        LoadingScreen loading = LoadingScreen.Instance;
+        loading.Show();
+        loading.SetProgress(0.02f, "loading_models");
+        yield return ModelSlots.PreloadAll(
+            f => loading.SetProgress(0.02f + f * 0.33f, "loading_models"));
+        loading.SetProgress(0.35f, "loading_map");
+        if (Island != null)
+            yield return Island.BuildWorldAsync(
+                f => loading.SetProgress(0.35f + f * 0.55f, "loading_map"));
+        loading.SetProgress(0.92f, "loading_world");
+        yield return null;
         if (Player != null) Player.TryApplyExternalHero();
 
         // Six wild wolves live on the island from the start (web version rule).
@@ -80,6 +92,11 @@ public class GameManager : MonoBehaviour
             }
         }
         SaveSystem.TryLoadIntoGame();
+        WorldReady = true;
+        loading.SetProgress(1f, "loading_world");
+        yield return loading.HideRoutine();
+        MenuController menu = FindAnyObjectByType<MenuController>();
+        if (menu != null) menu.OnWorldReady();
     }
 
     public void AddResource(ResourceKind kind, int amount)

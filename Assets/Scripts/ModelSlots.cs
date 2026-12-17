@@ -164,7 +164,7 @@ public static class ModelSlots
     public static bool Has(string fileName) => Loaded.ContainsKey(fileName);
 
     /// <summary>Loads every filled slot. Run as a coroutine before world building.</summary>
-    public static IEnumerator PreloadAll()
+    public static IEnumerator PreloadAll(System.Action<float> progress = null)
     {
         if (PreloadDone) yield break;
         if (_holder == null)
@@ -173,8 +173,11 @@ public static class ModelSlots
             _holder.SetActive(false);
             UnityEngine.Object.DontDestroyOnLoad(_holder);
         }
+        int slotIndex = 0;
         foreach (string fileName in SlotFiles)
         {
+            progress?.Invoke(slotIndex / (float)SlotFiles.Length);
+            slotIndex++;
             if (UseStreamingUrls)
             {
                 // No existence check is possible inside the APK;
@@ -186,6 +189,7 @@ public static class ModelSlots
             if (path == null) continue;
             yield return LoadOne(fileName, path);
         }
+        progress?.Invoke(1f);
         PreloadDone = true;
         // FilledCount() counts files on disk; inside an APK there is
         // no disk view, so on Android only the loaded count is real.
