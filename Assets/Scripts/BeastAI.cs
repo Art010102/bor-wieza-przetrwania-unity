@@ -150,6 +150,9 @@ public class BeastAI : MonoBehaviour
         to.Normalize();
         float slow = BeastSlow.FactorAt(transform.position);
         transform.position += to * Speed * speedFactor * slow * Time.deltaTime;
+        Vector3 grounded = transform.position;
+        grounded.y = TerrainHeight.SnapY(grounded);
+        transform.position = grounded;
         Quaternion look = Quaternion.LookRotation(to, Vector3.up);
         transform.rotation = Quaternion.Slerp(transform.rotation, look, 10f * Time.deltaTime);
     }

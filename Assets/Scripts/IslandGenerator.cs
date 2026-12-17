@@ -11,8 +11,8 @@ public class IslandGenerator : MonoBehaviour
 {
     [Header("Shape")]
     public float IslandRadius = 88f;
-    public int RadialSegments = 72;
-    public int RingSegments = 24;
+    public int RadialSegments = 128;
+    public int RingSegments = 64;
 
     [Header("Population")]
     public int TreeCount = 90;
@@ -25,46 +25,29 @@ public class IslandGenerator : MonoBehaviour
     private Texture2D _waterTexture;
     private readonly List<Vector3> _treePositions = new List<Vector3>();
 
-    public float ShorelineFactor(float angle)
-    {
-        // Sum of sinusoids: bays and capes instead of a smooth ellipse.
-        return 1f
-            + 0.075f * Mathf.Sin(angle * 3f + 1.3f)
-            + 0.055f * Mathf.Sin(angle * 5f + 4.1f)
-            + 0.038f * Mathf.Sin(angle * 8f + 0.6f)
-            + 0.026f * Mathf.Sin(angle * 13f + 2.9f);
-    }
+    public float ShorelineFactor(float angle) =>
+        TerrainHeight.ShorelineFactor(angle);
 
     // Height profile: flat plateau at gameplay ground level (hero and
     // trees stand at y=0), beach slope from t=0.86 down to the seabed.
     // Water surface sits at y=-0.70 (see BuildWater), so dry land and
     // a sand ring stand clearly above it; the waterline crosses the
     // slope at about t=0.92.
-    public const float PlateauHeight = 0.02f;
-    public const float SeabedHeight = -1.8f;
-    public const float WaterLevel = -0.70f;
+    public const float PlateauHeight = TerrainHeight.PlateauHeight;
+    public const float SeabedHeight = TerrainHeight.SeabedHeight;
+    public const float WaterLevel = TerrainHeight.WaterLevel;
 
-    public static float TerrainHeightAt(float t)
-    {
-        // NOTE: Unity's Mathf.SmoothStep(from, to, t) interpolates
-        // BETWEEN from and to; it is not GLSL smoothstep(edge0, edge1, x).
-        // The previous SmoothStep(0.86f, 1f, t) therefore returned
-        // 0.86..1.0 for every t, putting the whole island at seabed
-        // height under the water (and, once props were grounded via
-        // GroundHeightAt, sinking every tree with it). Normalize t into
-        // the slope band first, then smooth.
-        float s = Mathf.Clamp01((t - 0.86f) / 0.14f);
-        s = s * s * (3f - 2f * s);
-        return Mathf.Lerp(PlateauHeight, SeabedHeight, s);
-    }
+    // Flat beach profile only (plateau, slope, seabed). Full relief
+    // height at a point is TerrainHeight.GroundHeight(x, z).
+    // NOTE: Unity's Mathf.SmoothStep(from, to, t) interpolates
+    // BETWEEN from and to; it is not GLSL smoothstep(edge0, edge1, x).
+    // That misuse once put the whole island at seabed height.
+    public static float TerrainHeightAt(float t) =>
+        TerrainHeight.BaseProfile(t);
 
     /// <summary>Terrain height under a world XZ point (for grounding props).</summary>
-    public float GroundHeightAt(Vector2 p)
-    {
-        float angle = Mathf.Atan2(p.y, p.x);
-        float t = p.magnitude / (IslandRadius * ShorelineFactor(angle));
-        return TerrainHeightAt(Mathf.Clamp01(t));
-    }
+    public float GroundHeightAt(Vector2 p) =>
+        TerrainHeight.GroundHeight(p.x, p.y);
 
     /// <summary>Land radius at a world direction.</summary>
     public float LandRadiusAt(Vector3 worldPos)
@@ -105,7 +88,7 @@ public class IslandGenerator : MonoBehaviour
     /// </summary>
     // Build stamp logged every Play so a screenshot proves which
     // code actually ran in the editor (stale-code rounds cost days).
-    public const string BuildStamp = "2026-12-17 ground+hero v3";
+    public const string BuildStamp = "2026-12-17 terrain v4";
 
     public void BuildWorld()
     {
@@ -160,7 +143,7 @@ public class IslandGenerator : MonoBehaviour
                 new Color(0.72f, 0.80f, 0.64f)));
 
         Mesh sand = BuildRingMesh(
-            BeachEdgeT, new[] { 0.92f, 0.96f, 1f },
+            BeachEdgeT, new[] { 0.895f, 0.92f, 0.945f, 0.97f, 1f },
             (x, z) => new Vector2(x / 6f, z / 6f), extent);
         AddTerrainObject("TerrainSand", sand,
             GroundTextures.GroundMaterial(
@@ -187,15 +170,16 @@ public class IslandGenerator : MonoBehaviour
     private Vector3 RingVertex(float angle, float t)
     {
         float r = t * IslandRadius * ShorelineFactor(angle);
-        return new Vector3(Mathf.Cos(angle) * r, TerrainHeightAt(t),
-                           Mathf.Sin(angle) * r);
+        float x = Mathf.Cos(angle) * r;
+        float z = Mathf.Sin(angle) * r;
+        return new Vector3(x, TerrainHeight.GroundHeight(x, z), z);
     }
 
     /// <summary>Disc from the centre out to tEdge(angle) per direction.</summary>
     private Mesh BuildDiscMesh(System.Func<float, float> tEdge, int rings,
         System.Func<float, float, Vector2> uvOf, float extent)
     {
-        var verts = new List<Vector3> { new Vector3(0f, PlateauHeight, 0f) };
+        var verts = new List<Vector3> { new Vector3(0f, TerrainHeight.GroundHeight(0f, 0f), 0f) };
         var uvs = new List<Vector2> { uvOf(0f, 0f) };
         var tris = new List<int>();
 
@@ -282,8 +266,8 @@ public class IslandGenerator : MonoBehaviour
         // Explicit island-sized bounds: frustum culling must never
         // drop the whole disc because of a stale/zero bounding volume.
         mesh.bounds = new Bounds(
-            new Vector3(0f, (PlateauHeight + SeabedHeight) * 0.5f, 0f),
-            new Vector3(extent * 2f, 4f, extent * 2f));
+            new Vector3(0f, 3f, 0f),
+            new Vector3(extent * 2f, 18f, extent * 2f));
         return mesh;
     }
 
@@ -325,7 +309,13 @@ public class IslandGenerator : MonoBehaviour
     {
         if (t > 0.92f) return new Color(0.72f, 0.62f, 0.44f); // wet sand at the waterline
         if (t > 0.84f) return new Color(0.85f, 0.76f, 0.56f); // dry sand beach ring
-        return MeadowColor(wx, wz);
+        Color c = MeadowColor(wx, wz);
+        // Rocky tint on high/steep ground so mountains read as rock
+        // even in the baked-tint fallback.
+        float h = TerrainHeight.GroundHeight(wx, wz);
+        float rock = Mathf.Clamp01((h - 2.6f) / 2.4f) * 0.75f
+                   + Mathf.Clamp01((TerrainHeight.Slope(wx, wz) - 0.45f) / 0.5f) * 0.5f;
+        return Color.Lerp(c, new Color(0.42f, 0.41f, 0.40f), Mathf.Clamp01(rock));
     }
 
     private Color MeadowColor(float wx, float wz)
@@ -429,6 +419,8 @@ public class IslandGenerator : MonoBehaviour
         {
             Vector2 p = RandomLandPoint(0.84f);
             if (p.magnitude < 6f) continue; // keep spawn clearing open
+            // No trees on mountain tops or cliff slopes.
+            if (GroundHeightAt(p) > 3.4f || TerrainHeight.Slope(p.x, p.y) > 0.6f) continue;
             GameObject tree = null;
             if (useGlbTrees)
                 tree = SpawnGlbTree(i);
@@ -463,6 +455,7 @@ public class IslandGenerator : MonoBehaviour
         for (int i = 0; i < BushCount; i++)
         {
             Vector2 p = RandomLandPoint(0.84f);
+            if (GroundHeightAt(p) > 4.2f) continue;
             GameObject bush = TreeFactory.CreateBush();
             bush.transform.SetParent(transform, false);
             bush.transform.position = new Vector3(p.x, GroundHeightAt(p), p.y);
@@ -498,6 +491,7 @@ public class IslandGenerator : MonoBehaviour
             }
         }
 
+        BuildRockOutcrops();
         BuildGrassCover();
 
         // Harvestable grass tufts: fiber source (2 hits, 2 fiber in web version:
@@ -507,6 +501,7 @@ public class IslandGenerator : MonoBehaviour
         for (int i = 0; i < GrassTuftCount; i++)
         {
             Vector2 p = RandomLandPoint(0.845f);
+            if (GroundHeightAt(p) > 4.2f) continue;
             GameObject tuft = Instantiate(tuftPrefab);
             tuft.SetActive(true);
             tuft.transform.SetParent(transform, false);
@@ -517,6 +512,61 @@ public class IslandGenerator : MonoBehaviour
             ResourceNode.Attach(tuft, ResourceKind.Fiber, hits: 1, yieldPerHit: 2);
         }
         Destroy(tuftPrefab);
+    }
+
+    /// <summary>
+    /// Decorative rock clusters on mountain slopes and summits, so
+    /// the peaks read as rock over the grass texture. Gray squashed
+    /// spheres embedded in the slope, named Rock so hero collision
+    /// treats them like harvestable rocks.
+    /// </summary>
+    private void BuildRockOutcrops()
+    {
+        Color rockA = new Color(0.44f, 0.43f, 0.42f);
+        Color rockB = new Color(0.34f, 0.33f, 0.33f);
+        int placed = 0;
+
+        void Cluster(Vector2 p, float scale)
+        {
+            int count = Random.Range(1, 4);
+            for (int k = 0; k < count; k++)
+            {
+                Vector2 q = p + Random.insideUnitCircle * 1.1f * scale;
+                float s = Random.Range(0.9f, 2.1f) * scale;
+                GameObject rock = MatUtil.Part(gameObject, PrimitiveType.Sphere,
+                    new Vector3(q.x, GroundHeightAt(q) - s * 0.32f, q.y),
+                    new Vector3(s, s * Random.Range(0.55f, 0.8f), s * Random.Range(0.8f, 1.1f)),
+                    Random.value < 0.5f ? rockA : rockB, "Rock");
+                rock.transform.rotation = Quaternion.Euler(
+                    Random.Range(-14f, 14f), Random.Range(0f, 360f), Random.Range(-14f, 14f));
+                SphereCollider col = rock.AddComponent<SphereCollider>();
+                col.radius = 0.5f;
+                placed++;
+            }
+        }
+
+        // Summit clusters on each mountain.
+        for (int i = 0; i < TerrainHeight.PeakCount; i++)
+        {
+            Vector3 peak = TerrainHeight.PeakAt(i);
+            Cluster(new Vector2(peak.x, peak.z), 1.5f);
+            for (int k = 0; k < 5; k++)
+            {
+                float a = Random.Range(0f, Mathf.PI * 2f);
+                float d = Random.Range(3f, 9f);
+                Cluster(new Vector2(peak.x + Mathf.Cos(a) * d,
+                                    peak.z + Mathf.Sin(a) * d), 1.1f);
+            }
+        }
+
+        // Scattered outcrops wherever the ground is high or steep.
+        for (int i = 0; i < 260; i++)
+        {
+            Vector2 p = RandomLandPoint(0.84f);
+            if (GroundHeightAt(p) > 2.4f || TerrainHeight.Slope(p.x, p.y) > 0.42f)
+                Cluster(p, 0.9f);
+        }
+        Debug.Log("Bor: rock outcrops placed: " + placed + ".");
     }
 
     /// <summary>
@@ -547,6 +597,7 @@ public class IslandGenerator : MonoBehaviour
         {
             Vector2 p = RandomLandPoint(0.845f);
             float gy = GroundHeightAt(p);
+            if (gy > 3.6f) continue; // bare rock on the peaks
             int bucket = Random.Range(0, shades.Length);
             for (int blade = 0; blade < 3; blade++)
             {
@@ -584,8 +635,8 @@ public class IslandGenerator : MonoBehaviour
             mesh.SetVertices(verts[i]);
             mesh.SetTriangles(tris[i], 0);
             mesh.RecalculateNormals();
-            mesh.bounds = new Bounds(new Vector3(0f, 0.4f, 0f),
-                                     new Vector3(IslandRadius * 2.2f, 3f, IslandRadius * 2.2f));
+            mesh.bounds = new Bounds(new Vector3(0f, 2f, 0f),
+                                     new Vector3(IslandRadius * 2.2f, 10f, IslandRadius * 2.2f));
             GameObject go = new GameObject("GrassCover" + i);
             go.transform.SetParent(transform, false);
             go.AddComponent<MeshFilter>().sharedMesh = mesh;

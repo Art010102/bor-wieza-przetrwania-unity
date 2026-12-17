@@ -86,7 +86,9 @@ public class SiegeManager : MonoBehaviour
         float[] angles = { 90f, 0f, 270f, 180f };
         float angle = angles[(index + _waveNumber) % 4] * Mathf.Deg2Rad + Random.Range(-0.25f, 0.25f);
         float r = island != null ? island.IslandRadius * island.ShorelineFactor(angle) * 0.98f : 80f;
-        return new Vector3(Mathf.Cos(angle) * r, 0f, Mathf.Sin(angle) * r);
+        Vector3 pos = new Vector3(Mathf.Cos(angle) * r, 0f, Mathf.Sin(angle) * r);
+        pos.y = TerrainHeight.GroundHeight(pos);
+        return pos;
     }
 
     public void OnSiegeWolfKilled(WolfAI wolf)

@@ -76,7 +76,7 @@ public class GameManager : MonoBehaviour
             for (int i = 0; i < 6; i++)
             {
                 Vector2 p = Island.RandomLandPoint(0.75f);
-                WolfAI.CreateWolf(new Vector3(p.x, 0f, p.y), siege: false);
+                WolfAI.CreateWolf(new Vector3(p.x, TerrainHeight.GroundHeight(p.x, p.y), p.y), siege: false);
             }
         }
         SaveSystem.TryLoadIntoGame();
@@ -285,7 +285,9 @@ public class GameManager : MonoBehaviour
             Localization.SetLanguage((GameLanguage)data.language);
         if (Player != null)
         {
-            Player.transform.position = new Vector3(data.playerX, 0f, data.playerZ);
+            Vector3 loaded = new Vector3(data.playerX, 0f, data.playerZ);
+            loaded.y = TerrainHeight.SnapY(loaded);
+            Player.transform.position = loaded;
             Player.RestoreStats(data.hp, data.hunger);
         }
         if (Buildings != null) Buildings.RestoreBuildings(data.buildings);

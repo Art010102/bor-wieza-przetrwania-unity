@@ -186,7 +186,15 @@ public class PlayerController : MonoBehaviour
 
     private void Move(Vector2 input)
     {
-        if (input.sqrMagnitude < 0.0001f) { ReportSpeed(0f); return; }
+        if (input.sqrMagnitude < 0.0001f)
+        {
+            // Idle: stay glued to the relief (also after load/respawn).
+            Vector3 idle = transform.position;
+            idle.y = TerrainHeight.SnapY(idle);
+            transform.position = idle;
+            ReportSpeed(0f);
+            return;
+        }
         // Camera-relative movement: the camera yaw follows the player facing,
         // and CameraFollow exposes it so controls stay intuitive while turning.
         float camYaw = CameraFollow.ActiveYaw;
@@ -198,7 +206,7 @@ public class PlayerController : MonoBehaviour
 
         Vector3 before = transform.position;
         Vector3 next = transform.position + dir * MoveSpeed * Time.deltaTime;
-        next.y = 0f;
+        next.y = TerrainHeight.SnapY(next);
         // Do not walk into deep water; neighbour islands count as land too.
         bool onLand = _island != null && _island.IsLand(next, -2.5f);
         if (!onLand && GameManager.Instance != null && GameManager.Instance.Neighbors != null)
@@ -255,7 +263,7 @@ public class PlayerController : MonoBehaviour
             }
             if (!pushed) break;
         }
-        pos.y = 0f;
+        pos.y = TerrainHeight.SnapY(pos);
         return pos;
     }
 
@@ -345,6 +353,7 @@ public class PlayerController : MonoBehaviour
             float angle = Random.Range(0f, Mathf.PI * 2f);
             float r = _island.IslandRadius * _island.ShorelineFactor(angle) * 0.93f;
             shore = new Vector3(Mathf.Cos(angle) * r, 0f, Mathf.Sin(angle) * r);
+            shore.y = TerrainHeight.GroundHeight(shore);
         }
         transform.position = shore;
         Hp = MaxHp;

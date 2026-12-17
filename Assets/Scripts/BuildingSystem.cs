@@ -203,7 +203,9 @@ public class BuildingSystem : MonoBehaviour
         {
             raw = Vector3.zero;
         }
-        return new Vector3(Mathf.Round(raw.x / GridSize) * GridSize, 0f, Mathf.Round(raw.z / GridSize) * GridSize);
+        float cx = Mathf.Round(raw.x / GridSize) * GridSize;
+        float cz = Mathf.Round(raw.z / GridSize) * GridSize;
+        return new Vector3(cx, TerrainHeight.GroundHeight(cx, cz), cz);
     }
 
     private void TryPlace(Vector3 cell)
@@ -223,6 +225,11 @@ public class BuildingSystem : MonoBehaviour
     public BuildingPiece PlacePiece(BuildingType type, Vector3 position, float rotY, int hp)
     {
         GameObject go = BuildPieceVisual(type, ghost: false);
+        // Snap base to the relief, stay upright. Pier/Harbor keep
+        // their water-level placement.
+        if (type != BuildingType.Pier && type != BuildingType.Harbor
+            && TerrainHeight.NormalizedT(position.x, position.z) < 1.02f)
+            position.y = TerrainHeight.GroundHeight(position);
         go.transform.position = position;
         go.transform.rotation = Quaternion.Euler(0f, rotY, 0f);
         BuildingPiece piece = go.AddComponent<BuildingPiece>();

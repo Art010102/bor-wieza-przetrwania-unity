@@ -47,6 +47,10 @@ public class CameraFollow : MonoBehaviour
         Vector3 back = new Vector3(-Mathf.Sin(_yaw), 0f, -Mathf.Cos(_yaw));
         Vector3 offset = back * (Mathf.Cos(elevation) * Distance) + Vector3.up * (Mathf.Sin(elevation) * Distance);
         Vector3 desired = Target.position + offset + Vector3.up * 1.2f;
+        // Never sink into a hill behind the hero.
+        if (TerrainHeight.NormalizedT(desired.x, desired.z) < 1.1f)
+            desired.y = Mathf.Max(desired.y,
+                TerrainHeight.GroundHeight(desired.x, desired.z) + 2.2f);
         transform.position = Vector3.Lerp(transform.position, desired, PositionSmooth * Time.deltaTime);
         transform.LookAt(Target.position + Vector3.up * 1.2f);
     }
