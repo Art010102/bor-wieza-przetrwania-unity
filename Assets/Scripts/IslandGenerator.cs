@@ -75,8 +75,8 @@ public class IslandGenerator : MonoBehaviour
     /// </summary>
     public Vector2 RandomLandPoint(float maxT = 0.84f)
     {
-        float angle = Random.Range(0f, Mathf.PI * 2f);
-        float t = Mathf.Sqrt(Random.value) * maxT;
+        float angle = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
+        float t = Mathf.Sqrt(UnityEngine.Random.value) * maxT;
         float r = t * IslandRadius * ShorelineFactor(angle);
         return new Vector2(Mathf.Cos(angle) * r, Mathf.Sin(angle) * r);
     }
@@ -647,11 +647,11 @@ public class IslandGenerator : MonoBehaviour
                 tree = SpawnGlbTree(i);
             if (tree == null)
             {
-                tree = TreeFactory.CreateTree(species[Random.Range(0, species.Length)], Random.Range(0.85f, 1.3f));
+                tree = TreeFactory.CreateTree(species[UnityEngine.Random.Range(0, species.Length)], UnityEngine.Random.Range(0.85f, 1.3f));
                 tree.transform.SetParent(transform, false);
             }
             tree.transform.position = new Vector3(p.x, GroundHeightAt(p), p.y);
-            tree.transform.rotation = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
+            tree.transform.rotation = Quaternion.Euler(0f, UnityEngine.Random.Range(0f, 360f), 0f);
             ResourceNode.Attach(tree, ResourceKind.Wood, hits: 3, yieldPerHit: 1);
             _treePositions.Add(tree.transform.position);
             if (i % 10 == 0)
@@ -665,17 +665,17 @@ public class IslandGenerator : MonoBehaviour
         // Palms on the beach ring.
         for (int i = 0; i < 14; i++)
         {
-            float angle = Random.Range(0f, Mathf.PI * 2f);
+            float angle = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
             // Palms on dry/wet sand above the waterline (t about
             // 0.92): t 0.865..0.905 keeps ground height between
             // about -0.02 and -0.42, clear of WaterLevel -0.70.
-            float t = Random.Range(0.865f, 0.905f);
+            float t = UnityEngine.Random.Range(0.865f, 0.905f);
             float r = IslandRadius * ShorelineFactor(angle) * t;
             Vector3 pos = new Vector3(Mathf.Cos(angle) * r, TerrainHeightAt(t) - 0.03f, Mathf.Sin(angle) * r);
-            GameObject palm = TreeFactory.CreateTree(TreeSpecies.Palm, Random.Range(0.9f, 1.2f));
+            GameObject palm = TreeFactory.CreateTree(TreeSpecies.Palm, UnityEngine.Random.Range(0.9f, 1.2f));
             palm.transform.SetParent(transform, false);
             palm.transform.position = pos;
-            palm.transform.rotation = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
+            palm.transform.rotation = Quaternion.Euler(0f, UnityEngine.Random.Range(0f, 360f), 0f);
             ResourceNode.Attach(palm, ResourceKind.Wood, hits: 3, yieldPerHit: 1);
         }
 
@@ -709,14 +709,14 @@ public class IslandGenerator : MonoBehaviour
             }
             if (glbRock == null)
             {
-                float rs = Random.Range(1.1f, 2.0f);
+                float rs = UnityEngine.Random.Range(1.1f, 2.0f);
                 GameObject rock = MatUtil.Rock(gameObject,
                     new Vector3(p.x, GroundHeightAt(p) + rs * 0.18f, p.y),
-                    new Vector3(rs, rs * Random.Range(0.65f, 0.9f), rs * Random.Range(0.85f, 1.15f)),
-                    Color.Lerp(new Color(0.82f, 0.80f, 0.78f), new Color(1.05f, 1.0f, 0.94f), Random.value),
-                    "Rock", Random.Range(0, 6));
+                    new Vector3(rs, rs * UnityEngine.Random.Range(0.65f, 0.9f), rs * UnityEngine.Random.Range(0.85f, 1.15f)),
+                    Color.Lerp(new Color(0.82f, 0.80f, 0.78f), new Color(1.05f, 1.0f, 0.94f), UnityEngine.Random.value),
+                    "Rock", UnityEngine.Random.Range(0, 6));
                 rock.transform.rotation = Quaternion.Euler(
-                    Random.Range(-12f, 12f), Random.Range(0f, 360f), Random.Range(-12f, 12f));
+                    UnityEngine.Random.Range(-12f, 12f), UnityEngine.Random.Range(0f, 360f), UnityEngine.Random.Range(-12f, 12f));
                 SphereCollider rockCol = rock.AddComponent<SphereCollider>();
                 rockCol.radius = 0.5f; // scaled by the rock transform
             }
@@ -740,8 +740,8 @@ public class IslandGenerator : MonoBehaviour
             tuft.SetActive(true);
             tuft.transform.SetParent(transform, false);
             tuft.transform.position = new Vector3(p.x, GroundHeightAt(p), p.y);
-            tuft.transform.rotation = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
-            float s = Random.Range(0.8f, 1.4f);
+            tuft.transform.rotation = Quaternion.Euler(0f, UnityEngine.Random.Range(0f, 360f), 0f);
+            float s = UnityEngine.Random.Range(0.8f, 1.4f);
             tuft.transform.localScale = Vector3.one * s;
             ResourceNode.Attach(tuft, ResourceKind.Fiber, hits: 1, yieldPerHit: 2);
         }
@@ -766,19 +766,19 @@ public class IslandGenerator : MonoBehaviour
 
         void Cluster(Vector2 p, float scale)
         {
-            int count = Random.Range(1, 4);
+            int count = UnityEngine.Random.Range(1, 4);
             for (int k = 0; k < count; k++)
             {
-                Vector2 q = p + Random.insideUnitCircle * 1.1f * scale;
-                float s = Random.Range(1.2f, 2.8f) * scale;
-                Color tint = Random.value < 0.4f ? rockA
-                           : Random.value < 0.7f ? rockB : rockC;
+                Vector2 q = p + UnityEngine.Random.insideUnitCircle * 1.1f * scale;
+                float s = UnityEngine.Random.Range(1.2f, 2.8f) * scale;
+                Color tint = UnityEngine.Random.value < 0.4f ? rockA
+                           : UnityEngine.Random.value < 0.7f ? rockB : rockC;
                 GameObject rock = MatUtil.Rock(gameObject,
                     new Vector3(q.x, GroundHeightAt(q) + s * 0.10f, q.y),
-                    new Vector3(s, s * Random.Range(0.6f, 0.95f), s * Random.Range(0.8f, 1.2f)),
-                    tint, "Rock", Random.Range(0, 6));
+                    new Vector3(s, s * UnityEngine.Random.Range(0.6f, 0.95f), s * UnityEngine.Random.Range(0.8f, 1.2f)),
+                    tint, "Rock", UnityEngine.Random.Range(0, 6));
                 rock.transform.rotation = Quaternion.Euler(
-                    Random.Range(-14f, 14f), Random.Range(0f, 360f), Random.Range(-14f, 14f));
+                    UnityEngine.Random.Range(-14f, 14f), UnityEngine.Random.Range(0f, 360f), UnityEngine.Random.Range(-14f, 14f));
                 SphereCollider col = rock.AddComponent<SphereCollider>();
                 col.radius = 0.5f;
                 placed++;
@@ -792,8 +792,8 @@ public class IslandGenerator : MonoBehaviour
             Cluster(new Vector2(peak.x, peak.z), 1.5f);
             for (int k = 0; k < 5; k++)
             {
-                float a = Random.Range(0f, Mathf.PI * 2f);
-                float d = Random.Range(3f, 9f);
+                float a = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
+                float d = UnityEngine.Random.Range(3f, 9f);
                 Cluster(new Vector2(peak.x + Mathf.Cos(a) * d,
                                     peak.z + Mathf.Sin(a) * d), 1.1f);
             }
@@ -805,18 +805,18 @@ public class IslandGenerator : MonoBehaviour
             Vector3 peak = TerrainHeight.PeakAt(i);
             for (int k = 0; k < 42; k++)
             {
-                float a = Random.Range(0f, Mathf.PI * 2f);
-                float d = Random.Range(11f, 19f);
+                float a = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
+                float d = UnityEngine.Random.Range(11f, 19f);
                 Vector2 q = new Vector2(peak.x + Mathf.Cos(a) * d,
                                         peak.z + Mathf.Sin(a) * d);
                 if (TerrainHeight.NormalizedT(q.x, q.y) > 0.86f) continue;
-                float s = Random.Range(0.35f, 1.0f);
+                float s = UnityEngine.Random.Range(0.35f, 1.0f);
                 GameObject rock = MatUtil.Rock(gameObject,
                     new Vector3(q.x, GroundHeightAt(q) + s * 0.12f, q.y),
-                    new Vector3(s, s * Random.Range(0.55f, 0.85f), s),
-                    Random.value < 0.5f ? rockA : rockB, "Rock", Random.Range(0, 6));
+                    new Vector3(s, s * UnityEngine.Random.Range(0.55f, 0.85f), s),
+                    UnityEngine.Random.value < 0.5f ? rockA : rockB, "Rock", UnityEngine.Random.Range(0, 6));
                 rock.transform.rotation = Quaternion.Euler(
-                    Random.Range(-20f, 20f), Random.Range(0f, 360f), Random.Range(-20f, 20f));
+                    UnityEngine.Random.Range(-20f, 20f), UnityEngine.Random.Range(0f, 360f), UnityEngine.Random.Range(-20f, 20f));
                 placed++;
             }
         }
@@ -866,14 +866,14 @@ public class IslandGenerator : MonoBehaviour
             float gy = GroundHeightAt(p);
             if (gy > 3.6f) continue; // bare rock on the peaks
             if (TerrainHeight.Slope(p.x, p.y) > 0.45f) continue; // no grass on cliffs
-            int bucket = Random.Range(0, shades.Length);
+            int bucket = UnityEngine.Random.Range(0, shades.Length);
             for (int blade = 0; blade < 3; blade++)
             {
-                float bx = p.x + Random.Range(-0.16f, 0.16f);
-                float bz = p.y + Random.Range(-0.16f, 0.16f);
-                float h = Random.Range(0.38f, 0.72f);
-                float r = Random.Range(0.07f, 0.12f);
-                float lean = Random.Range(-0.12f, 0.12f);
+                float bx = p.x + UnityEngine.Random.Range(-0.16f, 0.16f);
+                float bz = p.y + UnityEngine.Random.Range(-0.16f, 0.16f);
+                float h = UnityEngine.Random.Range(0.38f, 0.72f);
+                float r = UnityEngine.Random.Range(0.07f, 0.12f);
+                float lean = UnityEngine.Random.Range(-0.12f, 0.12f);
                 int baseIndex = verts[bucket].Count;
                 verts[bucket].Add(new Vector3(bx + lean, gy + h, bz + lean * 0.5f)); // apex
                 const int seg = 5;
