@@ -78,6 +78,42 @@ public static class BorAutoFetch
         if (EditorApplication.isPlayingOrWillChangePlaymode) return;
 
         string root = ProjectRoot();
+        // Ground textures first: terrain generation needs them, and
+        // they are small next to the model archives. Presence is
+        // logged every check so a missing texture is never silent.
+        int texturesPresent = 0;
+        foreach ((string file, string _, bool _) in Textures)
+            if (File.Exists(Path.Combine(root, "Assets/Resources/Textures", file)))
+                texturesPresent++;
+        Debug.Log("Bor: ground textures on disk " + texturesPresent + "/" + Textures.Length +
+                  " (Assets/Resources/Textures).");
+        foreach ((string file, string url, bool optional) in Textures)
+        {
+            string texPath = Path.Combine(root, "Assets/Resources/Textures", file);
+            if (File.Exists(texPath)) continue;
+            string capturedFile = file;
+            Queue.Enqueue(new Job
+            {
+                Url = url,
+                Label = "ground texture " + file,
+                Optional = optional,
+                OnDone = bytes =>
+                {
+                    // Guard against a CDN error page saved as .jpg:
+                    // require real JPEG/PNG magic and sane size.
+                    bool jpeg = bytes.Length > 10000 && bytes[0] == 0xFF && bytes[1] == 0xD8;
+                    bool png = bytes.Length > 10000 && bytes[0] == 0x89 && bytes[1] == 0x50;
+                    if (!jpeg && !png)
+                        throw new Exception("downloaded " + capturedFile + " is not a valid image (" +
+                                            bytes.Length + " bytes)");
+                    Directory.CreateDirectory(Path.GetDirectoryName(texPath));
+                    File.WriteAllBytes(texPath, bytes);
+                    Debug.Log("Bor: ground texture " + capturedFile + " installed (" +
+                              bytes.Length + " bytes).");
+                }
+            });
+        }
+
         foreach (string slot in Slots)
         {
             string modelDir = Path.Combine(root, "Assets/Models", slot);
@@ -111,25 +147,6 @@ public static class BorAutoFetch
                     File.WriteAllBytes(resPath, bytes);
                     File.WriteAllBytes(mirrorPath, bytes);
                     Debug.Log("Bor: sound " + capturedSound + ".wav installed.");
-                }
-            });
-        }
-
-        foreach ((string file, string url, bool optional) in Textures)
-        {
-            string texPath = Path.Combine(root, "Assets/Resources/Textures", file);
-            if (File.Exists(texPath)) continue;
-            string capturedFile = file;
-            Queue.Enqueue(new Job
-            {
-                Url = url,
-                Label = "ground texture " + file,
-                Optional = optional,
-                OnDone = bytes =>
-                {
-                    Directory.CreateDirectory(Path.GetDirectoryName(texPath));
-                    File.WriteAllBytes(texPath, bytes);
-                    Debug.Log("Bor: ground texture " + capturedFile + " installed.");
                 }
             });
         }

@@ -62,9 +62,13 @@ public class HeroAnimator : MonoBehaviour
         }
         _armDownSignL = CalibrateArmDown(_upperArmL, FindBone(glbRoot, "hand_l"));
         _armDownSignR = CalibrateArmDown(_upperArmR, FindBone(glbRoot, "hand_r"));
+        string NameOf(Transform t) => t != null ? t.name : "MISSING";
         Debug.Log("Bor: hero rig " + (HasRig ? "found, procedural animation on" : "NOT found, hero stays in bind pose") +
-                  " (upperarm/thigh/spine bones " +
-                  (_upperArmL != null) + "/" + (_thighL != null) + "/" + (_spine != null) + ").");
+                  ". Bones: " + NameOf(_upperArmL) + ", " + NameOf(_upperArmR) + ", " +
+                  NameOf(_lowerArmL) + ", " + NameOf(_lowerArmR) + ", " +
+                  NameOf(_thighL) + ", " + NameOf(_thighR) + ", " +
+                  NameOf(_calfL) + ", " + NameOf(_calfR) + ", " + NameOf(_spine) +
+                  ". Arm-down signs L/R " + _armDownSignL + "/" + _armDownSignR + ".");
     }
 
     /// <summary>Primitive fallback body parts (used when no GLB hero).</summary>

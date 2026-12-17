@@ -17,7 +17,8 @@ public class IslandGenerator : MonoBehaviour
     [Header("Population")]
     public int TreeCount = 90;
     public int BushCount = 42;
-    public int GrassTuftCount = 900;
+    public int GrassTuftCount = 350; // harvestable tufts (fiber)
+    public int GrassCoverCount = 5500; // decorative merged cover
     public int RockCount = 36;
 
     private Material _waterMaterial;
@@ -102,10 +103,15 @@ public class IslandGenerator : MonoBehaviour
     /// ModelSlots.PreloadAll, so trees and rocks can use the real GLB
     /// variants when their slots are filled.
     /// </summary>
+    // Build stamp logged every Play so a screenshot proves which
+    // code actually ran in the editor (stale-code rounds cost days).
+    public const string BuildStamp = "2026-12-17 ground+hero v3";
+
     public void BuildWorld()
     {
         if (_built) return;
         _built = true;
+        Debug.Log("Bor build " + BuildStamp + ": building world.");
         BuildTerrain();
         BuildWater();
         Populate();
@@ -144,24 +150,24 @@ public class IslandGenerator : MonoBehaviour
         // Real CC0 textures: grass disc inland, sand ring on the
         // beach, partitioned at the wobbled BeachEdgeT boundary.
         // World-space tiling UVs keep detail crisp at gameplay
-        // camera distance (grass tile 5 m, sand tile 9 m).
+        // camera distance (grass tile 3.5 m, sand tile 6 m).
         Mesh grass = BuildDiscMesh(
             BeachEdgeT, RingSegments,
-            (x, z) => new Vector2(x / 5f, z / 5f), extent);
+            (x, z) => new Vector2(x / 3.5f, z / 3.5f), extent);
         AddTerrainObject("TerrainGrass", grass,
             GroundTextures.GroundMaterial(
                 GroundTextures.GrassDiffuse, GroundTextures.GrassNormal,
-                new Color(0.84f, 0.90f, 0.80f)));
+                new Color(0.72f, 0.80f, 0.64f)));
 
         Mesh sand = BuildRingMesh(
             BeachEdgeT, new[] { 0.92f, 0.96f, 1f },
-            (x, z) => new Vector2(x / 9f, z / 9f), extent);
+            (x, z) => new Vector2(x / 6f, z / 6f), extent);
         AddTerrainObject("TerrainSand", sand,
             GroundTextures.GroundMaterial(
                 GroundTextures.SandDiffuse, GroundTextures.SandNormal,
                 new Color(1f, 0.97f, 0.90f)));
 
-        Debug.Log("Bor: terrain built with CC0 grass/sand textures, plateauY=" +
+        Debug.Log("Bor: terrain built with CC0 grass/sand textures (grass tile 3.5m, sand tile 6m), plateauY=" +
                   PlateauHeight + " waterTopY=" + WaterLevel);
     }
 
@@ -325,9 +331,20 @@ public class IslandGenerator : MonoBehaviour
     private Color MeadowColor(float wx, float wz)
     {
         float n = Mathf.PerlinNoise(wx * 0.08f + 10f, wz * 0.08f + 4f);
-        Color light = new Color(0.35f, 0.50f, 0.23f);
-        Color dark = new Color(0.21f, 0.36f, 0.16f);
-        return Color.Lerp(dark, light, n);
+        Color light = new Color(0.27f, 0.41f, 0.19f);
+        Color dark = new Color(0.15f, 0.29f, 0.12f);
+        Color c = Color.Lerp(dark, light, n);
+        // Worn dirt and moss patches so even the fallback ground
+        // reads as earth, never flat neon plastic.
+        float dirt = Mathf.PerlinNoise(wx * 0.045f + 40f, wz * 0.045f + 17f);
+        if (dirt > 0.62f)
+            c = Color.Lerp(c, new Color(0.36f, 0.29f, 0.18f),
+                           Mathf.Clamp01((dirt - 0.62f) * 2.2f));
+        float moss = Mathf.PerlinNoise(wx * 0.16f + 71f, wz * 0.16f + 33f);
+        if (moss > 0.66f)
+            c = Color.Lerp(c, new Color(0.12f, 0.26f, 0.11f),
+                           Mathf.Clamp01((moss - 0.66f) * 2.4f));
+        return c;
     }
 
     private void BuildWater()
@@ -481,7 +498,9 @@ public class IslandGenerator : MonoBehaviour
             }
         }
 
-        // Grass tufts: many light objects; fiber source (2 hits, 2 fiber in web version:
+        BuildGrassCover();
+
+        // Harvestable grass tufts: fiber source (2 hits, 2 fiber in web version:
         // here 1 hit yields 2 to keep touch controls fast).
         GameObject tuftPrefab = TreeFactory.CreateGrassTuft();
         tuftPrefab.SetActive(false);
@@ -498,5 +517,85 @@ public class IslandGenerator : MonoBehaviour
             ResourceNode.Attach(tuft, ResourceKind.Fiber, hits: 1, yieldPerHit: 2);
         }
         Destroy(tuftPrefab);
+    }
+
+    /// <summary>
+    /// Dense decorative grass cover over the whole meadow: thousands
+    /// of three-blade tufts merged into 4 shade-bucket meshes (4 draw
+    /// calls, no per-tuft GameObjects), so the ground reads as grass
+    /// at gameplay distance even where the texture is subtle.
+    /// Harvestable fiber tufts stay separate objects in Populate.
+    /// </summary>
+    private void BuildGrassCover()
+    {
+        Color[] shades =
+        {
+            new Color(0.16f, 0.34f, 0.12f),
+            new Color(0.21f, 0.42f, 0.15f),
+            new Color(0.27f, 0.49f, 0.18f),
+            new Color(0.34f, 0.55f, 0.22f),
+        };
+        var verts = new List<Vector3>[shades.Length];
+        var tris = new List<int>[shades.Length];
+        for (int i = 0; i < shades.Length; i++)
+        {
+            verts[i] = new List<Vector3>();
+            tris[i] = new List<int>();
+        }
+
+        for (int i = 0; i < GrassCoverCount; i++)
+        {
+            Vector2 p = RandomLandPoint(0.845f);
+            float gy = GroundHeightAt(p);
+            int bucket = Random.Range(0, shades.Length);
+            for (int blade = 0; blade < 3; blade++)
+            {
+                float bx = p.x + Random.Range(-0.16f, 0.16f);
+                float bz = p.y + Random.Range(-0.16f, 0.16f);
+                float h = Random.Range(0.38f, 0.72f);
+                float r = Random.Range(0.07f, 0.12f);
+                float lean = Random.Range(-0.12f, 0.12f);
+                int baseIndex = verts[bucket].Count;
+                verts[bucket].Add(new Vector3(bx + lean, gy + h, bz + lean * 0.5f)); // apex
+                const int seg = 5;
+                for (int k = 0; k < seg; k++)
+                {
+                    float a = (float)k / seg * Mathf.PI * 2f;
+                    verts[bucket].Add(new Vector3(
+                        bx + Mathf.Cos(a) * r, gy - 0.02f, bz + Mathf.Sin(a) * r));
+                }
+                for (int k = 0; k < seg; k++)
+                {
+                    int cur = baseIndex + 1 + k;
+                    int next = baseIndex + 1 + (k + 1) % seg;
+                    tris[bucket].Add(baseIndex);
+                    tris[bucket].Add(next);
+                    tris[bucket].Add(cur);
+                }
+            }
+        }
+
+        int triTotal = 0;
+        for (int i = 0; i < shades.Length; i++)
+        {
+            if (verts[i].Count == 0) continue;
+            Mesh mesh = new Mesh { name = "GrassCover" + i };
+            mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+            mesh.SetVertices(verts[i]);
+            mesh.SetTriangles(tris[i], 0);
+            mesh.RecalculateNormals();
+            mesh.bounds = new Bounds(new Vector3(0f, 0.4f, 0f),
+                                     new Vector3(IslandRadius * 2.2f, 3f, IslandRadius * 2.2f));
+            GameObject go = new GameObject("GrassCover" + i);
+            go.transform.SetParent(transform, false);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            MeshRenderer mr = go.AddComponent<MeshRenderer>();
+            mr.sharedMaterial = MatUtil.Get(shades[i]);
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            mr.receiveShadows = true;
+            triTotal += tris[i].Count / 3;
+        }
+        Debug.Log("Bor: grass cover built, " + GrassCoverCount + " tufts merged into " +
+                  shades.Length + " meshes, " + triTotal + " triangles.");
     }
 }

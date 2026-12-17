@@ -30,10 +30,11 @@ public static class GroundTextures
         get { Load(); return _grassDiffuse != null && _sandDiffuse != null; }
     }
 
+    private static bool _loggedState;
+
     private static void Load()
     {
         if (_loaded) return;
-        _loaded = true;
         _grassDiffuse = Resources.Load<Texture2D>("Textures/leafy_grass_diff_1k");
         _grassNormal = Resources.Load<Texture2D>("Textures/leafy_grass_nor_gl_1k");
         _sandDiffuse = Resources.Load<Texture2D>("Textures/coast_sand_01_diff_1k");
@@ -43,6 +44,23 @@ public static class GroundTextures
             if (tex == null) continue;
             tex.wrapMode = TextureWrapMode.Repeat;
             tex.anisoLevel = 8;
+        }
+        // Cache success only: if BorAutoFetch delivers the files
+        // after a first failed load, the next Play must see them.
+        _loaded = _grassDiffuse != null && _sandDiffuse != null;
+        if (!_loggedState || _loaded)
+        {
+            _loggedState = true;
+            if (_loaded)
+                Debug.Log("Bor: ground textures loaded via Resources: grass " +
+                          _grassDiffuse.width + "x" + _grassDiffuse.height +
+                          ", sand " + _sandDiffuse.width + "x" + _sandDiffuse.height +
+                          ", normals " + (_grassNormal != null) + "/" + (_sandNormal != null) + ".");
+            else
+                Debug.LogWarning("Bor: ground textures MISSING via Resources " +
+                                 "(grass=" + (_grassDiffuse != null) + ", sand=" + (_sandDiffuse != null) +
+                                 "). Terrain falls back to baked tint. BorAutoFetch downloads " +
+                                 "them into Assets/Resources/Textures on editor open.");
         }
     }
 
