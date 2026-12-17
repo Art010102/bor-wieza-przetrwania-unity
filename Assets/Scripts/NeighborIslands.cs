@@ -49,7 +49,7 @@ public class NeighborIslands : MonoBehaviour
         var verts = new List<Vector3>();
         var colors = new List<Color>();
         var tris = new List<int>();
-        verts.Add(center + new Vector3(0f, 0.25f, 0f));
+        verts.Add(center + new Vector3(0f, IslandGenerator.PlateauHeight, 0f));
         colors.Add(main);
         for (int ring = 1; ring <= rings; ring++)
         {
@@ -58,7 +58,7 @@ public class NeighborIslands : MonoBehaviour
             {
                 float angle = (float)i / radial * Mathf.PI * 2f;
                 float r = t * radius * (1f + 0.06f * Mathf.Sin(angle * 5f + ring));
-                float y = Mathf.Lerp(0.25f, -0.7f, Mathf.SmoothStep(0.85f, 1f, t));
+                float y = IslandGenerator.TerrainHeightAt(t);
                 verts.Add(center + new Vector3(Mathf.Cos(angle) * r, y, Mathf.Sin(angle) * r));
                 colors.Add(t > 0.88f ? new Color(0.90f, 0.82f, 0.58f)
                     : Color.Lerp(main, accent, Mathf.PerlinNoise(angle * 2.2f, t * 5f)));

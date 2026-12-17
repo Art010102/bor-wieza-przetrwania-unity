@@ -51,9 +51,9 @@ public class MenuController : MonoBehaviour
             LanguageCycleButton.onClick.AddListener(OnLanguageCycle);
         if (CameraSlider != null)
         {
-            CameraSlider.minValue = 16f;
-            CameraSlider.maxValue = 42f;
-            CameraSlider.value = 26f;
+            CameraSlider.minValue = 9f;
+            CameraSlider.maxValue = 30f;
+            CameraSlider.value = 12.5f;
             CameraSlider.onValueChanged.AddListener(OnCameraDistanceChanged);
         }
         Localization.OnLanguageChanged += RefreshTexts;

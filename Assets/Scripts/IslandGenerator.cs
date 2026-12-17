@@ -34,6 +34,28 @@ public class IslandGenerator : MonoBehaviour
             + 0.026f * Mathf.Sin(angle * 13f + 2.9f);
     }
 
+    // Height profile: flat plateau at gameplay ground level (hero and
+    // trees stand at y=0), beach slope from t=0.86 down to the seabed.
+    // Water surface sits at y=-0.70 (see BuildWater), so dry land and
+    // a sand ring stand clearly above it; the waterline crosses the
+    // slope at about t=0.92.
+    public const float PlateauHeight = 0.02f;
+    public const float SeabedHeight = -1.8f;
+    public const float WaterLevel = -0.70f;
+
+    public static float TerrainHeightAt(float t)
+    {
+        return Mathf.Lerp(PlateauHeight, SeabedHeight, Mathf.SmoothStep(0.86f, 1f, t));
+    }
+
+    /// <summary>Terrain height under a world XZ point (for grounding props).</summary>
+    public float GroundHeightAt(Vector2 p)
+    {
+        float angle = Mathf.Atan2(p.y, p.x);
+        float t = p.magnitude / (IslandRadius * ShorelineFactor(angle));
+        return TerrainHeightAt(Mathf.Clamp01(t));
+    }
+
     /// <summary>Land radius at a world direction.</summary>
     public float LandRadiusAt(Vector3 worldPos)
     {
@@ -82,7 +104,7 @@ public class IslandGenerator : MonoBehaviour
         var colors = new List<Color>();
         var tris = new List<int>();
 
-        verts.Add(new Vector3(0f, 0.25f, 0f));
+        verts.Add(new Vector3(0f, PlateauHeight, 0f));
         colors.Add(MeadowColor(0f, 0f));
 
         for (int ring = 1; ring <= RingSegments; ring++)
@@ -92,7 +114,7 @@ public class IslandGenerator : MonoBehaviour
             {
                 float angle = (float)i / RadialSegments * Mathf.PI * 2f;
                 float r = t * IslandRadius * ShorelineFactor(angle);
-                float y = Mathf.Lerp(0.25f, -0.7f, Mathf.SmoothStep(0.86f, 1f, t));
+                float y = TerrainHeightAt(t);
                 verts.Add(new Vector3(Mathf.Cos(angle) * r, y, Mathf.Sin(angle) * r));
                 colors.Add(GroundColor(t, angle, r));
             }
@@ -138,16 +160,16 @@ public class IslandGenerator : MonoBehaviour
 
     private Color GroundColor(float t, float angle, float r)
     {
-        if (t > 0.90f) return new Color(0.85f, 0.74f, 0.50f); // wet sand
-        if (t > 0.82f) return new Color(0.92f, 0.82f, 0.58f); // dry sand
+        if (t > 0.92f) return new Color(0.82f, 0.70f, 0.46f); // wet sand at the waterline
+        if (t > 0.84f) return new Color(0.93f, 0.83f, 0.59f); // dry sand beach ring
         return MeadowColor(angle, r);
     }
 
     private Color MeadowColor(float a, float b)
     {
         float n = Mathf.PerlinNoise(a * 3.1f + 10f, b * 3.1f + 4f);
-        Color light = new Color(0.42f, 0.64f, 0.26f);
-        Color dark = new Color(0.24f, 0.44f, 0.18f);
+        Color light = new Color(0.47f, 0.69f, 0.29f);
+        Color dark = new Color(0.27f, 0.49f, 0.21f);
         return Color.Lerp(dark, light, n);
     }
 
@@ -163,7 +185,7 @@ public class IslandGenerator : MonoBehaviour
         GameObject go = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
         go.name = "Water";
         go.transform.SetParent(transform, false);
-        go.transform.position = new Vector3(0f, -0.55f, 0f);
+        go.transform.position = new Vector3(0f, WaterLevel - 0.1f, 0f); // cylinder half-height 0.1 after scale: top cap at WaterLevel
         go.transform.localScale = new Vector3(IslandRadius * 3.2f, 0.1f, IslandRadius * 3.2f);
         Collider c = go.GetComponent<Collider>();
         if (c != null) Destroy(c);
@@ -172,9 +194,9 @@ public class IslandGenerator : MonoBehaviour
         Shader waterShader = Shader.Find("Universal Render Pipeline/Lit");
         if (waterShader == null) waterShader = Shader.Find("Universal Render Pipeline/Unlit");
         _waterMaterial = new Material(waterShader);
-        _waterMaterial.SetColor("_BaseColor", new Color(0.10f, 0.38f, 0.50f));
+        _waterMaterial.SetColor("_BaseColor", new Color(0.11f, 0.46f, 0.56f));
         _waterMaterial.SetTexture("_BaseMap", _waterTexture);
-        _waterMaterial.SetFloat("_Smoothness", 0.85f);
+        _waterMaterial.SetFloat("_Smoothness", 0.9f);
         _waterMaterial.SetFloat("_Metallic", 0f);
         _waterMaterial.SetTextureScale("_BaseMap", new Vector2(24f, 24f));
         go.GetComponent<Renderer>().sharedMaterial = _waterMaterial;
@@ -248,7 +270,7 @@ public class IslandGenerator : MonoBehaviour
                 tree = TreeFactory.CreateTree(species[Random.Range(0, species.Length)], Random.Range(0.85f, 1.3f));
                 tree.transform.SetParent(transform, false);
             }
-            tree.transform.position = new Vector3(p.x, 0f, p.y);
+            tree.transform.position = new Vector3(p.x, GroundHeightAt(p), p.y);
             tree.transform.rotation = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
             ResourceNode.Attach(tree, ResourceKind.Wood, hits: 3, yieldPerHit: 1);
             _treePositions.Add(tree.transform.position);
@@ -259,7 +281,7 @@ public class IslandGenerator : MonoBehaviour
         {
             float angle = Random.Range(0f, Mathf.PI * 2f);
             float r = IslandRadius * ShorelineFactor(angle) * Random.Range(0.90f, 0.97f);
-            Vector3 pos = new Vector3(Mathf.Cos(angle) * r, 0f, Mathf.Sin(angle) * r);
+            Vector3 pos = new Vector3(Mathf.Cos(angle) * r, TerrainHeightAt(r / (IslandRadius * ShorelineFactor(angle))) - 0.05f, Mathf.Sin(angle) * r);
             GameObject palm = TreeFactory.CreateTree(TreeSpecies.Palm, Random.Range(0.9f, 1.2f));
             palm.transform.SetParent(transform, false);
             palm.transform.position = pos;
@@ -272,7 +294,7 @@ public class IslandGenerator : MonoBehaviour
             Vector2 p = RandomLandPoint(0.88f);
             GameObject bush = TreeFactory.CreateBush();
             bush.transform.SetParent(transform, false);
-            bush.transform.position = new Vector3(p.x, 0f, p.y);
+            bush.transform.position = new Vector3(p.x, GroundHeightAt(p), p.y);
             ResourceNode.Attach(bush, ResourceKind.Berry, hits: 1, yieldPerHit: 2);
         }
 
@@ -284,14 +306,14 @@ public class IslandGenerator : MonoBehaviour
             {
                 GameObject wrapper = new GameObject("Rock_Glb");
                 wrapper.transform.SetParent(transform, false);
-                wrapper.transform.position = new Vector3(p.x, 0f, p.y);
+                wrapper.transform.position = new Vector3(p.x, GroundHeightAt(p), p.y);
                 glbRock = ModelSlots.SpawnChildVariant(ModelSlots.StoneFile, i, wrapper.transform);
                 if (glbRock == null) Destroy(wrapper);
             }
             if (glbRock == null)
             {
                 GameObject rock = MatUtil.Part(gameObject, PrimitiveType.Sphere,
-                    new Vector3(p.x, -0.25f, p.y), new Vector3(Random.Range(0.8f, 1.6f), Random.Range(0.6f, 1.0f), Random.Range(0.8f, 1.6f)),
+                    new Vector3(p.x, GroundHeightAt(p) - 0.25f, p.y), new Vector3(Random.Range(0.8f, 1.6f), Random.Range(0.6f, 1.0f), Random.Range(0.8f, 1.6f)),
                     new Color(0.45f, 0.45f, 0.47f), "Rock");
                 rock.name = "Rock";
             }
@@ -307,7 +329,7 @@ public class IslandGenerator : MonoBehaviour
             GameObject tuft = Instantiate(tuftPrefab);
             tuft.SetActive(true);
             tuft.transform.SetParent(transform, false);
-            tuft.transform.position = new Vector3(p.x, 0f, p.y);
+            tuft.transform.position = new Vector3(p.x, GroundHeightAt(p), p.y);
             tuft.transform.rotation = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
             float s = Random.Range(0.8f, 1.4f);
             tuft.transform.localScale = Vector3.one * s;

@@ -24,6 +24,13 @@ Shader "Bor/VertexColorLit"
             Name "ForwardLit"
             Tags { "LightMode" = "UniversalForward" }
 
+            // Double-sided: the procedural island disc must render
+            // from above regardless of triangle winding; with the
+            // default Cull Back the terrain was culled entirely and
+            // only the water disc showed under the hero and trees.
+            Cull Off
+            ZWrite On
+
             HLSLPROGRAM
             #pragma vertex Vert
             #pragma fragment Frag
@@ -105,7 +112,7 @@ Shader "Bor/VertexColorLit"
             ZWrite On
             ZTest LEqual
             ColorMask 0
-            Cull Back
+            Cull Off
 
             HLSLPROGRAM
             #pragma vertex ShadowVert
@@ -163,7 +170,7 @@ Shader "Bor/VertexColorLit"
 
             ZWrite On
             ColorMask 0
-            Cull Back
+            Cull Off
 
             HLSLPROGRAM
             #pragma vertex DepthVert

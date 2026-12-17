@@ -4,15 +4,16 @@ using UnityEngine;
 /// Close top-down camera with a slight tilt (not strictly vertical), so the
 /// hero is seen a little from behind. The yaw follows the player's facing
 /// smoothly; PlayerController reads ActiveYaw for camera-relative movement.
-/// Distance 26 world units is the Unity-scale equivalent of the web
-/// version's close view after its 20 percent zoom-in.
+/// Distance 12.5 world units at 54 degrees elevation: the 1.85-unit
+/// hero fills about an eighth of the screen height (mobile framing),
+/// while the lower tilt still shows incoming wolves with warning.
 /// </summary>
 public class CameraFollow : MonoBehaviour
 {
     public Transform Target;
-    public float Distance = 26f;
-    [Tooltip("Elevation angle in degrees: 90 would be straight down, 62 gives the slight tilt.")]
-    public float ElevationDegrees = 62f;
+    public float Distance = 12.5f;
+    [Tooltip("Elevation angle in degrees: 90 would be straight down, 54 gives the slight tilt.")]
+    public float ElevationDegrees = 54f;
     public float YawFollowSpeed = 2.6f;
     public float PositionSmooth = 8f;
 

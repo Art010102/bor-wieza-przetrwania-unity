@@ -4,6 +4,7 @@ using UnityEditor.Events;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
@@ -69,16 +70,22 @@ public static class SceneBuilder
         GameObject lightGo = new GameObject("Sun");
         Light sun = lightGo.AddComponent<Light>();
         sun.type = LightType.Directional;
-        sun.color = new Color(1f, 0.96f, 0.86f);
-        sun.intensity = 1.35f; // directional: unchanged by the Unity 7 punctual-light 1/PI correction
+        sun.color = new Color(1f, 0.94f, 0.80f);
+        sun.intensity = 1.6f; // directional: unchanged by the Unity 7 punctual-light 1/PI correction
         sun.shadows = LightShadows.Soft;
-        lightGo.transform.rotation = Quaternion.Euler(52f, 28f, 0f);
-        RenderSettings.ambientLight = new Color(0.55f, 0.62f, 0.55f);
+        sun.shadowStrength = 0.85f;
+        lightGo.transform.rotation = Quaternion.Euler(48f, 35f, 0f);
+        // Trilight ambient: sky/equator/ground bounce. (ambientLight
+        // alone was ignored before because the mode stayed Skybox.)
+        RenderSettings.ambientMode = AmbientMode.Trilight;
+        RenderSettings.ambientSkyColor = new Color(0.55f, 0.68f, 0.85f);
+        RenderSettings.ambientEquatorColor = new Color(0.46f, 0.56f, 0.43f);
+        RenderSettings.ambientGroundColor = new Color(0.30f, 0.37f, 0.25f);
         RenderSettings.fog = true;
-        RenderSettings.fogColor = new Color(0.62f, 0.74f, 0.66f);
+        RenderSettings.fogColor = new Color(0.66f, 0.78f, 0.82f);
         RenderSettings.fogMode = FogMode.Linear;
-        RenderSettings.fogStartDistance = 90f;
-        RenderSettings.fogEndDistance = 260f;
+        RenderSettings.fogStartDistance = 70f;
+        RenderSettings.fogEndDistance = 240f;
 
         // ---- Camera ----
         GameObject camGo = new GameObject("Main Camera");
@@ -89,7 +96,7 @@ public static class SceneBuilder
         camGo.AddComponent<AudioListener>();
         CameraFollow follow = camGo.AddComponent<CameraFollow>();
         follow.Target = player.transform;
-        camGo.transform.position = new Vector3(0f, 24f, -12f);
+        camGo.transform.position = new Vector3(0f, 11f, -4f); // matches CameraFollow framing; it takes over in LateUpdate
 
         // ---- HUD + menus ----
         HUDController hud = BuildHud(pc, out VirtualJoystick joystick);
