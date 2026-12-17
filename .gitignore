@@ -1,0 +1,29 @@
+# Unity generated
+Library/
+Temp/
+Obj/
+Build/
+Builds/
+Logs/
+UserSettings/
+MemoryCaptures/
+
+# IDE
+.vs/
+.idea/
+*.csproj
+*.sln
+*.suo
+*.user
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Downloaded on first open by BorAutoFetch from GitHub Releases
+# (models-v1 / audio-v1). Not stored in git.
+Assets/Models/*
+!Assets/Models/README.md
+Assets/StreamingAssets/Models/
+Assets/Resources/Audio/*.wav
+Assets/Audio/*.wav

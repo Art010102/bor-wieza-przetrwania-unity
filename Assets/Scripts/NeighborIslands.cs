@@ -1,0 +1,152 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+/// <summary>
+/// The three neighbour islands of the web version expansion, reached by
+/// boat. Each is a small vertex-colored disc with its own biome and
+/// beasts:
+/// - Rocky island: grey stone ground, 2 bears and a boar.
+/// - Meadow island: bright grass, 4 fast boars, a few trees.
+/// - Small island: sandy, a pack of 5 feral dogs.
+/// Each island also hosts one fishing buoy spot (FishingSystem reads
+/// FishingSpots). Island positions are far outside the main island so
+/// sailing there takes a while, as in the web version.
+/// </summary>
+public class NeighborIslands : MonoBehaviour
+{
+    public class IslandInfo
+    {
+        public Vector3 Center;
+        public float Radius;
+        public string Name;
+    }
+
+    public readonly List<IslandInfo> Islands = new List<IslandInfo>();
+    public readonly List<Vector3> FishingSpots = new List<Vector3>();
+
+    private void Start()
+    {
+        BuildIsland(new Vector3(300f, 0f, -170f), 36f, "RockyIsland",
+            new Color(0.48f, 0.47f, 0.45f), new Color(0.36f, 0.35f, 0.34f), rocky: true);
+        BuildIsland(new Vector3(-320f, 0f, -120f), 42f, "MeadowIsland",
+            new Color(0.46f, 0.68f, 0.27f), new Color(0.30f, 0.52f, 0.20f), rocky: false);
+        BuildIsland(new Vector3(80f, 0f, 340f), 24f, "SmallIsland",
+            new Color(0.88f, 0.78f, 0.55f), new Color(0.55f, 0.62f, 0.30f), rocky: false);
+
+        // Beasts.
+        SpawnBeasts(Islands[0].Center, Islands[0].Radius, BeastKind.Bear, 2);
+        SpawnBeasts(Islands[0].Center, Islands[0].Radius, BeastKind.Boar, 1);
+        SpawnBeasts(Islands[1].Center, Islands[1].Radius, BeastKind.FastBoar, 4);
+        SpawnBeasts(Islands[2].Center, Islands[2].Radius, BeastKind.Dog, 5);
+    }
+
+    private void BuildIsland(Vector3 center, float radius, string name, Color main, Color accent, bool rocky)
+    {
+        Islands.Add(new IslandInfo { Center = center, Radius = radius, Name = name });
+
+        const int radial = 40;
+        const int rings = 8;
+        var verts = new List<Vector3>();
+        var colors = new List<Color>();
+        var tris = new List<int>();
+        verts.Add(center + new Vector3(0f, 0.25f, 0f));
+        colors.Add(main);
+        for (int ring = 1; ring <= rings; ring++)
+        {
+            float t = (float)ring / rings;
+            for (int i = 0; i < radial; i++)
+            {
+                float angle = (float)i / radial * Mathf.PI * 2f;
+                float r = t * radius * (1f + 0.06f * Mathf.Sin(angle * 5f + ring));
+                float y = Mathf.Lerp(0.25f, -0.7f, Mathf.SmoothStep(0.85f, 1f, t));
+                verts.Add(center + new Vector3(Mathf.Cos(angle) * r, y, Mathf.Sin(angle) * r));
+                colors.Add(t > 0.88f ? new Color(0.90f, 0.82f, 0.58f)
+                    : Color.Lerp(main, accent, Mathf.PerlinNoise(angle * 2.2f, t * 5f)));
+            }
+        }
+        for (int i = 0; i < radial; i++)
+        {
+            tris.Add(0); tris.Add(1 + (i + 1) % radial); tris.Add(1 + i);
+        }
+        for (int ring = 0; ring < rings - 1; ring++)
+        {
+            int a0 = 1 + ring * radial;
+            int b0 = a0 + radial;
+            for (int i = 0; i < radial; i++)
+            {
+                int a = a0 + i, b = a0 + (i + 1) % radial, c = b0 + i, d = b0 + (i + 1) % radial;
+                tris.Add(a); tris.Add(b); tris.Add(c);
+                tris.Add(b); tris.Add(d); tris.Add(c);
+            }
+        }
+        Mesh mesh = new Mesh { name = name + "Terrain" };
+        mesh.SetVertices(verts);
+        mesh.SetColors(colors);
+        mesh.SetTriangles(tris, 0);
+        mesh.RecalculateNormals();
+
+        GameObject go = new GameObject(name);
+        go.transform.SetParent(transform, false);
+        go.AddComponent<MeshFilter>().sharedMesh = mesh;
+        MeshRenderer mr = go.AddComponent<MeshRenderer>();
+        mr.sharedMaterial = MatUtil.VertexColorMaterial();
+
+        // Decoration: rocks on the rocky island, trees on the meadow island.
+        if (rocky)
+        {
+            for (int i = 0; i < 14; i++)
+            {
+                Vector2 p = RandomPoint(center, radius * 0.85f);
+                // "go" sits at the world origin (mesh vertices are world-space), so parts use world positions.
+                MatUtil.Part(go, PrimitiveType.Sphere, new Vector3(p.x, 0.1f, p.y),
+                    new Vector3(Random.Range(0.9f, 2.0f), Random.Range(0.7f, 1.3f), Random.Range(0.9f, 2.0f)),
+                    new Color(0.42f, 0.42f, 0.44f), "Rock");
+            }
+        }
+        else if (radius > 30f)
+        {
+            var species = new[] { TreeSpecies.Maple, TreeSpecies.Oak, TreeSpecies.Pine, TreeSpecies.Birch };
+            for (int i = 0; i < 22; i++)
+            {
+                Vector2 p = RandomPoint(center, radius * 0.8f);
+                GameObject tree = TreeFactory.CreateTree(species[Random.Range(0, species.Length)], Random.Range(0.85f, 1.25f));
+                tree.transform.SetParent(transform, false);
+                tree.transform.position = new Vector3(p.x, 0f, p.y);
+                tree.transform.rotation = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
+                ResourceNode.Attach(tree, ResourceKind.Wood, hits: 3, yieldPerHit: 1);
+            }
+        }
+
+        // One fishing buoy just off the shore.
+        float buoyAngle = Random.Range(0f, Mathf.PI * 2f);
+        Vector3 buoy = center + new Vector3(Mathf.Cos(buoyAngle), 0f, Mathf.Sin(buoyAngle)) * (radius * 1.12f);
+        FishingSpots.Add(buoy);
+    }
+
+    private static Vector2 RandomPoint(Vector3 center, float maxR)
+    {
+        float angle = Random.Range(0f, Mathf.PI * 2f);
+        float r = Mathf.Sqrt(Random.value) * maxR;
+        return new Vector2(center.x + Mathf.Cos(angle) * r, center.z + Mathf.Sin(angle) * r);
+    }
+
+    private void SpawnBeasts(Vector3 center, float radius, BeastKind kind, int count)
+    {
+        for (int i = 0; i < count; i++)
+        {
+            Vector2 p = RandomPoint(center, radius * 0.7f);
+            BeastAI.CreateBeast(kind, new Vector3(p.x, 0f, p.y));
+        }
+    }
+
+    /// <summary>True when the position is on any neighbour island (used for boat disembark and player swimming limits).</summary>
+    public bool IsLandAt(Vector3 worldPos, float margin = 0f)
+    {
+        foreach (IslandInfo info in Islands)
+        {
+            Vector2 d = new Vector2(worldPos.x - info.Center.x, worldPos.z - info.Center.z);
+            if (d.magnitude < info.Radius - margin) return true;
+        }
+        return false;
+    }
+}

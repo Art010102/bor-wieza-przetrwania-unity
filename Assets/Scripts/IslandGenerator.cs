@@ -1,0 +1,318 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+/// <summary>
+/// Procedural round island: a disc mesh with vertex colors (sand ring,
+/// meadow with noise variation, darker forest floor patches), an animated
+/// water disc around it, trees, bushes, rocks and instanced grass tufts.
+/// Land shape uses an uneven shoreline factor, as in the web version.
+/// </summary>
+public class IslandGenerator : MonoBehaviour
+{
+    [Header("Shape")]
+    public float IslandRadius = 88f;
+    public int RadialSegments = 72;
+    public int RingSegments = 24;
+
+    [Header("Population")]
+    public int TreeCount = 90;
+    public int BushCount = 42;
+    public int GrassTuftCount = 900;
+    public int RockCount = 36;
+
+    private Material _waterMaterial;
+    private Texture2D _waterTexture;
+    private readonly List<Vector3> _treePositions = new List<Vector3>();
+
+    public float ShorelineFactor(float angle)
+    {
+        // Sum of sinusoids: bays and capes instead of a smooth ellipse.
+        return 1f
+            + 0.075f * Mathf.Sin(angle * 3f + 1.3f)
+            + 0.055f * Mathf.Sin(angle * 5f + 4.1f)
+            + 0.038f * Mathf.Sin(angle * 8f + 0.6f)
+            + 0.026f * Mathf.Sin(angle * 13f + 2.9f);
+    }
+
+    /// <summary>Land radius at a world direction.</summary>
+    public float LandRadiusAt(Vector3 worldPos)
+    {
+        float angle = Mathf.Atan2(worldPos.z, worldPos.x);
+        return IslandRadius * ShorelineFactor(angle);
+    }
+
+    public bool IsLand(Vector3 worldPos, float margin = 0f)
+    {
+        float r = new Vector2(worldPos.x, worldPos.z).magnitude;
+        return r < LandRadiusAt(worldPos) - margin;
+    }
+
+    /// <summary>Random point on land; maxRadiusFactor 1 = up to the beach.</summary>
+    public Vector2 RandomLandPoint(float maxRadiusFactor = 0.92f)
+    {
+        for (int tries = 0; tries < 24; tries++)
+        {
+            float angle = Random.Range(0f, Mathf.PI * 2f);
+            float r = Mathf.Sqrt(Random.value) * IslandRadius * maxRadiusFactor;
+            Vector2 p = new Vector2(Mathf.Cos(angle) * r, Mathf.Sin(angle) * r);
+            if (IsLand(new Vector3(p.x, 0f, p.y), 1.5f)) return p;
+        }
+        return Vector2.zero;
+    }
+
+    private bool _built;
+
+    /// <summary>
+    /// Builds terrain, water and population. Called by GameManager after
+    /// ModelSlots.PreloadAll, so trees and rocks can use the real GLB
+    /// variants when their slots are filled.
+    /// </summary>
+    public void BuildWorld()
+    {
+        if (_built) return;
+        _built = true;
+        BuildTerrain();
+        BuildWater();
+        Populate();
+    }
+
+    private void BuildTerrain()
+    {
+        var verts = new List<Vector3>();
+        var colors = new List<Color>();
+        var tris = new List<int>();
+
+        verts.Add(new Vector3(0f, 0.25f, 0f));
+        colors.Add(MeadowColor(0f, 0f));
+
+        for (int ring = 1; ring <= RingSegments; ring++)
+        {
+            float t = (float)ring / RingSegments;
+            for (int i = 0; i < RadialSegments; i++)
+            {
+                float angle = (float)i / RadialSegments * Mathf.PI * 2f;
+                float r = t * IslandRadius * ShorelineFactor(angle);
+                float y = Mathf.Lerp(0.25f, -0.7f, Mathf.SmoothStep(0.86f, 1f, t));
+                verts.Add(new Vector3(Mathf.Cos(angle) * r, y, Mathf.Sin(angle) * r));
+                colors.Add(GroundColor(t, angle, r));
+            }
+        }
+
+        // Center fan.
+        for (int i = 0; i < RadialSegments; i++)
+        {
+            int cur = 1 + i;
+            int next = 1 + (i + 1) % RadialSegments;
+            tris.Add(0); tris.Add(next); tris.Add(cur);
+        }
+        // Rings.
+        for (int ring = 0; ring < RingSegments - 1; ring++)
+        {
+            int startA = 1 + ring * RadialSegments;
+            int startB = startA + RadialSegments;
+            for (int i = 0; i < RadialSegments; i++)
+            {
+                int a = startA + i;
+                int b = startA + (i + 1) % RadialSegments;
+                int c = startB + i;
+                int d = startB + (i + 1) % RadialSegments;
+                tris.Add(a); tris.Add(b); tris.Add(c);
+                tris.Add(b); tris.Add(d); tris.Add(c);
+            }
+        }
+
+        Mesh mesh = new Mesh { name = "IslandTerrain" };
+        mesh.SetVertices(verts);
+        mesh.SetColors(colors);
+        mesh.SetTriangles(tris, 0);
+        mesh.RecalculateNormals();
+
+        GameObject go = new GameObject("Terrain");
+        go.transform.SetParent(transform, false);
+        MeshFilter mf = go.AddComponent<MeshFilter>();
+        mf.sharedMesh = mesh;
+        MeshRenderer mr = go.AddComponent<MeshRenderer>();
+        mr.sharedMaterial = VertexColorMaterial();
+        go.AddComponent<MeshCollider>().sharedMesh = mesh;
+    }
+
+    private Color GroundColor(float t, float angle, float r)
+    {
+        if (t > 0.90f) return new Color(0.85f, 0.74f, 0.50f); // wet sand
+        if (t > 0.82f) return new Color(0.92f, 0.82f, 0.58f); // dry sand
+        return MeadowColor(angle, r);
+    }
+
+    private Color MeadowColor(float a, float b)
+    {
+        float n = Mathf.PerlinNoise(a * 3.1f + 10f, b * 3.1f + 4f);
+        Color light = new Color(0.42f, 0.64f, 0.26f);
+        Color dark = new Color(0.24f, 0.44f, 0.18f);
+        return Color.Lerp(dark, light, n);
+    }
+
+    private static Material VertexColorMaterial()
+    {
+        // Vertex colours carry the terrain tint; Bor/VertexColorLit is
+        // the URP shader for that (see MatUtil.VertexColorMaterial).
+        return MatUtil.VertexColorMaterial();
+    }
+
+    private void BuildWater()
+    {
+        GameObject go = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        go.name = "Water";
+        go.transform.SetParent(transform, false);
+        go.transform.position = new Vector3(0f, -0.55f, 0f);
+        go.transform.localScale = new Vector3(IslandRadius * 3.2f, 0.1f, IslandRadius * 3.2f);
+        Collider c = go.GetComponent<Collider>();
+        if (c != null) Destroy(c);
+
+        _waterTexture = MakeWaveTexture();
+        Shader waterShader = Shader.Find("Universal Render Pipeline/Lit");
+        if (waterShader == null) waterShader = Shader.Find("Universal Render Pipeline/Unlit");
+        _waterMaterial = new Material(waterShader);
+        _waterMaterial.SetColor("_BaseColor", new Color(0.10f, 0.38f, 0.50f));
+        _waterMaterial.SetTexture("_BaseMap", _waterTexture);
+        _waterMaterial.SetFloat("_Smoothness", 0.85f);
+        _waterMaterial.SetFloat("_Metallic", 0f);
+        _waterMaterial.SetTextureScale("_BaseMap", new Vector2(24f, 24f));
+        go.GetComponent<Renderer>().sharedMaterial = _waterMaterial;
+    }
+
+    private static Texture2D MakeWaveTexture()
+    {
+        const int size = 128;
+        var tex = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Repeat };
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                float v = 0.5f + 0.5f * Mathf.Sin((x + y) * 0.35f) * Mathf.Sin(x * 0.11f);
+                byte b = (byte)Mathf.Lerp(215, 255, v);
+                tex.SetPixel(x, y, new Color32(b, b, b, 255));
+            }
+        }
+        tex.Apply();
+        return tex;
+    }
+
+    private void Update()
+    {
+        // Shader-less water animation: drift the texture offset and bob gently.
+        if (_waterMaterial != null)
+        {
+            _waterMaterial.SetTextureOffset("_BaseMap", new Vector2(Time.time * 0.013f, Time.time * 0.009f));
+        }
+    }
+
+    /// <summary>
+    /// One tree from a downloaded GLB scene (Nicholas-3D scene first,
+    /// DJMaesen pack as extra variants), wrapped in a harvestable root
+    /// with a collider, matching the procedural trees' footprint.
+    /// </summary>
+    private GameObject SpawnGlbTree(int index)
+    {
+        string file = ModelSlots.Has(ModelSlots.TreeSceneFile) && (index % 3 != 2 || !ModelSlots.Has(ModelSlots.TreesFile))
+            ? ModelSlots.TreeSceneFile : ModelSlots.TreesFile;
+        if (!ModelSlots.Has(file)) file = ModelSlots.TreeSceneFile;
+        GameObject wrapper = new GameObject("Tree_Glb");
+        wrapper.transform.SetParent(transform, false);
+        GameObject visual = ModelSlots.SpawnChildVariant(file, index, wrapper.transform);
+        if (visual == null)
+        {
+            Destroy(wrapper);
+            return null;
+        }
+        visual.transform.localPosition = Vector3.zero;
+        CapsuleCollider col = wrapper.AddComponent<CapsuleCollider>();
+        col.center = new Vector3(0f, 1.6f, 0f);
+        col.radius = 0.55f;
+        col.height = 3.4f;
+        return wrapper;
+    }
+
+    private void Populate()
+    {
+        var species = new[] { TreeSpecies.Maple, TreeSpecies.Birch, TreeSpecies.Pine, TreeSpecies.Oak };
+        bool useGlbTrees = ModelSlots.Has(ModelSlots.TreeSceneFile) || ModelSlots.Has(ModelSlots.TreesFile);
+        for (int i = 0; i < TreeCount; i++)
+        {
+            Vector2 p = RandomLandPoint(0.86f);
+            if (p.magnitude < 6f) continue; // keep spawn clearing open
+            GameObject tree = null;
+            if (useGlbTrees)
+                tree = SpawnGlbTree(i);
+            if (tree == null)
+            {
+                tree = TreeFactory.CreateTree(species[Random.Range(0, species.Length)], Random.Range(0.85f, 1.3f));
+                tree.transform.SetParent(transform, false);
+            }
+            tree.transform.position = new Vector3(p.x, 0f, p.y);
+            tree.transform.rotation = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
+            ResourceNode.Attach(tree, ResourceKind.Wood, hits: 3, yieldPerHit: 1);
+            _treePositions.Add(tree.transform.position);
+        }
+
+        // Palms on the beach ring.
+        for (int i = 0; i < 14; i++)
+        {
+            float angle = Random.Range(0f, Mathf.PI * 2f);
+            float r = IslandRadius * ShorelineFactor(angle) * Random.Range(0.90f, 0.97f);
+            Vector3 pos = new Vector3(Mathf.Cos(angle) * r, 0f, Mathf.Sin(angle) * r);
+            GameObject palm = TreeFactory.CreateTree(TreeSpecies.Palm, Random.Range(0.9f, 1.2f));
+            palm.transform.SetParent(transform, false);
+            palm.transform.position = pos;
+            palm.transform.rotation = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
+            ResourceNode.Attach(palm, ResourceKind.Wood, hits: 3, yieldPerHit: 1);
+        }
+
+        for (int i = 0; i < BushCount; i++)
+        {
+            Vector2 p = RandomLandPoint(0.88f);
+            GameObject bush = TreeFactory.CreateBush();
+            bush.transform.SetParent(transform, false);
+            bush.transform.position = new Vector3(p.x, 0f, p.y);
+            ResourceNode.Attach(bush, ResourceKind.Berry, hits: 1, yieldPerHit: 2);
+        }
+
+        for (int i = 0; i < RockCount; i++)
+        {
+            Vector2 p = RandomLandPoint(0.95f);
+            GameObject glbRock = null;
+            if (ModelSlots.Has(ModelSlots.StoneFile))
+            {
+                GameObject wrapper = new GameObject("Rock_Glb");
+                wrapper.transform.SetParent(transform, false);
+                wrapper.transform.position = new Vector3(p.x, 0f, p.y);
+                glbRock = ModelSlots.SpawnChildVariant(ModelSlots.StoneFile, i, wrapper.transform);
+                if (glbRock == null) Destroy(wrapper);
+            }
+            if (glbRock == null)
+            {
+                GameObject rock = MatUtil.Part(gameObject, PrimitiveType.Sphere,
+                    new Vector3(p.x, -0.25f, p.y), new Vector3(Random.Range(0.8f, 1.6f), Random.Range(0.6f, 1.0f), Random.Range(0.8f, 1.6f)),
+                    new Color(0.45f, 0.45f, 0.47f), "Rock");
+                rock.name = "Rock";
+            }
+        }
+
+        // Grass tufts: many light objects; fiber source (2 hits, 2 fiber in web version:
+        // here 1 hit yields 2 to keep touch controls fast).
+        GameObject tuftPrefab = TreeFactory.CreateGrassTuft();
+        tuftPrefab.SetActive(false);
+        for (int i = 0; i < GrassTuftCount; i++)
+        {
+            Vector2 p = RandomLandPoint(0.90f);
+            GameObject tuft = Instantiate(tuftPrefab);
+            tuft.SetActive(true);
+            tuft.transform.SetParent(transform, false);
+            tuft.transform.position = new Vector3(p.x, 0f, p.y);
+            tuft.transform.rotation = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
+            float s = Random.Range(0.8f, 1.4f);
+            tuft.transform.localScale = Vector3.one * s;
+            ResourceNode.Attach(tuft, ResourceKind.Fiber, hits: 1, yieldPerHit: 2);
+        }
+        Destroy(tuftPrefab);
+    }
+}
