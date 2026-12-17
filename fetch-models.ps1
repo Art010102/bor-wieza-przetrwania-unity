@@ -8,7 +8,7 @@
 #   powershell -ExecutionPolicy Bypass -File .\fetch-models.ps1
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
-$Base = "https://github.com/Art010102/bor-wieza-przetrwania/releases/download/models-v1"
+$Base = "https://github.com/Art010102/bor-wieza-przetrwania-unity/releases/download/models-v1"
 $Slots = @("tree-scene-nicholas", "trees-djmaesen", "stone-pack", "hero-viking", "palisade", "viking-house", "watchtower", "catapult", "fire-pit")
 foreach ($Slot in $Slots) {
     $ModelDir = "Assets/Models/$Slot"
@@ -27,7 +27,7 @@ foreach ($Slot in $Slots) {
     Write-Host "$Slot installed"
 }
 Write-Host "All 9 models are in Assets/Models and Assets/StreamingAssets/Models."
-$AudioBase = "https://github.com/Art010102/bor-wieza-przetrwania/releases/download/audio-v1"
+$AudioBase = "https://github.com/Art010102/bor-wieza-przetrwania-unity/releases/download/audio-v1"
 $Sounds = @("build", "catapult", "catch", "chop", "click", "craft", "day_chime", "eat", "hit", "hurt", "levelup", "place", "splash", "wolf_hit")
 New-Item -ItemType Directory -Force -Path "Assets/Resources/Audio", "Assets/Audio" | Out-Null
 foreach ($Sound in $Sounds) {

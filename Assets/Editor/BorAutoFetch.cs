@@ -18,9 +18,9 @@ using UnityEngine.Networking;
 public static class BorAutoFetch
 {
     private const string ModelsBase =
-        "https://github.com/Art010102/bor-wieza-przetrwania/releases/download/models-v1";
+        "https://github.com/Art010102/bor-wieza-przetrwania-unity/releases/download/models-v1";
     private const string AudioBase =
-        "https://github.com/Art010102/bor-wieza-przetrwania/releases/download/audio-v1";
+        "https://github.com/Art010102/bor-wieza-przetrwania-unity/releases/download/audio-v1";
 
     private static readonly string[] Slots =
     {

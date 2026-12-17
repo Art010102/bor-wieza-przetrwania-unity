@@ -8,7 +8,7 @@
 # complete game assets.
 set -euo pipefail
 cd "$(dirname "$0")"
-BASE="https://github.com/Art010102/bor-wieza-przetrwania/releases/download/models-v1"
+BASE="https://github.com/Art010102/bor-wieza-przetrwania-unity/releases/download/models-v1"
 SLOTS=(tree-scene-nicholas trees-djmaesen stone-pack hero-viking palisade viking-house watchtower catapult fire-pit)
 for slot in "${SLOTS[@]}"; do
   if [ -f "Assets/Models/$slot/scene.gltf" ] && [ -f "Assets/StreamingAssets/Models/$slot/scene.gltf" ]; then
@@ -25,7 +25,7 @@ for slot in "${SLOTS[@]}"; do
   echo "$slot installed"
 done
 echo "All 9 models are in Assets/Models and Assets/StreamingAssets/Models."
-AUDIO_BASE="https://github.com/Art010102/bor-wieza-przetrwania/releases/download/audio-v1"
+AUDIO_BASE="https://github.com/Art010102/bor-wieza-przetrwania-unity/releases/download/audio-v1"
 SOUNDS=(build catapult catch chop click craft day_chime eat hit hurt levelup place splash wolf_hit)
 mkdir -p "Assets/Resources/Audio" "Assets/Audio"
 for sound in "${SOUNDS[@]}"; do
