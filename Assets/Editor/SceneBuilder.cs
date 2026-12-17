@@ -161,50 +161,48 @@ public static class SceneBuilder
         MenuController menu = canvasGo.AddComponent<MenuController>();
 
         // ---- Top-left: level badge + slim bars ----
-        GameObject badge = MakeShape(canvasGo.transform, "Badge", new Vector2(36f, -36f),
-            new Vector2(96f, 96f), UiFactory.AmberSoft, anchor: new Vector2(0f, 1f), pivot: new Vector2(0f, 1f));
-        Text badgeStar = MakeCenterText(badge.transform, "★", Vector2.zero, new Vector2(96f, 96f), 44, TextAnchor.MiddleCenter);
-        badgeStar.color = UiFactory.TextDark;
+        GameObject badge = MakeShape(canvasGo.transform, "Badge", new Vector2(30f, -30f),
+            new Vector2(112f, 112f), Color.white, anchor: new Vector2(0f, 1f), pivot: new Vector2(0f, 1f));
+        Text badgeStar = MakeCenterText(badge.transform, "★", Vector2.zero, new Vector2(112f, 112f), 42, TextAnchor.MiddleCenter);
+        badgeStar.color = UiFactory.Gold;
         badgeStar.fontStyle = FontStyle.Bold;
 
-        hud.HpFill = MakeBar(canvasGo.transform, "HpBar", new Vector2(150f, -40f), new Vector2(400f, 26f),
+        hud.HpFill = MakeBar(canvasGo.transform, "HpBar", new Vector2(162f, -42f), new Vector2(390f, 22f),
             UiFactory.HpRed, out Text hpText);
         hud.HpText = hpText;
-        hud.HungerFill = MakeBar(canvasGo.transform, "HungerBar", new Vector2(150f, -76f), new Vector2(400f, 22f),
+        hud.HungerFill = MakeBar(canvasGo.transform, "HungerBar", new Vector2(162f, -72f), new Vector2(390f, 18f),
             UiFactory.HungerOrange, out Text hungerText);
         hud.HungerText = hungerText;
-        hud.XpFill = MakeBar(canvasGo.transform, "XpBar", new Vector2(150f, -106f), new Vector2(400f, 14f),
+        hud.XpFill = MakeBar(canvasGo.transform, "XpBar", new Vector2(162f, -98f), new Vector2(390f, 8f),
             UiFactory.XpTeal, out Text xpBarText);
         xpBarText.text = "";
-        hud.LevelText = MakeLabel(canvasGo.transform, "Poziom 1", new Vector2(150f, -128f), TextAnchor.MiddleLeft, "LevelText");
+        hud.LevelText = MakeLabel(canvasGo.transform, "Poziom 1", new Vector2(162f, -114f), TextAnchor.MiddleLeft, "LevelText");
         hud.LevelText.color = UiFactory.Amber;
         hud.LevelText.fontStyle = FontStyle.Bold;
         hud.LevelText.GetComponent<RectTransform>().sizeDelta = new Vector2(440f, 36f);
 
-        // Plan + inventory round buttons under the badge.
-        Button planBtn = MakeCircleButton(canvasGo.transform, "Plan", new Vector2(36f, -176f), 92f,
-            anchor: new Vector2(0f, 1f), pivot: new Vector2(0f, 1f), fontSize: 19);
+        // ---- Top-right: round glass icon row (plan, inventory, pause) ----
+        Button planBtn = MakeCircleButton(canvasGo.transform, "Plan", new Vector2(-224f, -30f), 86f,
+            anchor: new Vector2(1f, 1f), pivot: new Vector2(1f, 1f), fontSize: 19);
         hud.PlanButtonLabel = FindLabel(planBtn);
         UnityEventTools.AddVoidPersistentListener(planBtn.onClick, hud.OnTogglePlan);
-        Button invBtn = MakeCircleButton(canvasGo.transform, "Plecak", new Vector2(142f, -176f), 92f,
-            anchor: new Vector2(0f, 1f), pivot: new Vector2(0f, 1f), fontSize: 19);
+        Button invBtn = MakeCircleButton(canvasGo.transform, "Plecak", new Vector2(-127f, -30f), 86f,
+            anchor: new Vector2(1f, 1f), pivot: new Vector2(1f, 1f), fontSize: 19);
         hud.InventoryButtonLabel = FindLabel(invBtn);
         UnityEventTools.AddVoidPersistentListener(invBtn.onClick, hud.OnToggleInventory);
-
-        // ---- Top-right: pause circle + resource pill chips ----
-        Button pauseBtn = MakeCircleButton(canvasGo.transform, "II", new Vector2(-36f, -36f), 84f,
-            anchor: new Vector2(1f, 1f), pivot: new Vector2(1f, 1f), fontSize: 30);
+        Button pauseBtn = MakeCircleButton(canvasGo.transform, "II", new Vector2(-30f, -30f), 86f,
+            anchor: new Vector2(1f, 1f), pivot: new Vector2(1f, 1f), fontSize: 28);
         UnityEventTools.AddVoidPersistentListener(pauseBtn.onClick, hud.OnPauseButton);
 
-        hud.WoodText = MakeChip(canvasGo.transform, -140f, "Drewno", out Text woodCaption);
+        hud.WoodText = MakeChip(canvasGo.transform, -136f, "Drewno", out Text woodCaption);
         hud.WoodCaption = woodCaption;
-        hud.BerryText = MakeChip(canvasGo.transform, -198f, "Jagody", out Text berryCaption);
+        hud.BerryText = MakeChip(canvasGo.transform, -182f, "Jagody", out Text berryCaption);
         hud.BerryCaption = berryCaption;
-        hud.FiberText = MakeChip(canvasGo.transform, -256f, "Włókno", out Text fiberCaption);
+        hud.FiberText = MakeChip(canvasGo.transform, -228f, "Włókno", out Text fiberCaption);
         hud.FiberCaption = fiberCaption;
-        hud.MeatText = MakeChip(canvasGo.transform, -314f, "Mięso", out Text meatCaption);
+        hud.MeatText = MakeChip(canvasGo.transform, -274f, "Mięso", out Text meatCaption);
         hud.MeatCaption = meatCaption;
-        hud.FishText = MakeChip(canvasGo.transform, -372f, "Ryba", out Text fishCaption);
+        hud.FishText = MakeChip(canvasGo.transform, -320f, "Ryba", out Text fishCaption);
         hud.FishCaption = fishCaption;
 
         // Siege counter chip, top-centre.
@@ -218,7 +216,7 @@ public static class SceneBuilder
         GameObject bite = MakeShape(canvasGo.transform, "BitePrompt", new Vector2(0f, -300f),
             new Vector2(580f, 88f), UiFactory.Amber, anchor: new Vector2(0.5f, 1f), pivot: new Vector2(0.5f, 1f));
         Text biteText = MakeCenterText(bite.transform, "Brania!", Vector2.zero, new Vector2(560f, 88f), 36, TextAnchor.MiddleCenter);
-        biteText.color = UiFactory.TextDark;
+        biteText.color = UiFactory.TextWhite;
         biteText.fontStyle = FontStyle.Bold;
         hud.BitePrompt = bite;
         hud.BitePrompt.SetActive(false);
@@ -229,39 +227,39 @@ public static class SceneBuilder
 
         // ---- Bottom-right: circular action cluster ----
         // Big amber axe button is the primary action.
-        Button axeBtn = MakeCircleButton(canvasGo.transform, "Topór", new Vector2(-48f, 64f), 212f,
-            anchor: new Vector2(1f, 0f), pivot: new Vector2(1f, 0f), fontSize: 34,
-            color: UiFactory.AmberSoft, labelColor: UiFactory.TextDark);
+        Button axeBtn = MakeCircleButton(canvasGo.transform, "Topór", new Vector2(-44f, 56f), 204f,
+            anchor: new Vector2(1f, 0f), pivot: new Vector2(1f, 0f), fontSize: 32,
+            color: UiFactory.AmberSoft, labelColor: UiFactory.TextWhite);
         hud.AxeLabel = FindLabel(axeBtn);
         hud.AxeLabel.fontStyle = FontStyle.Bold;
         UnityEventTools.AddVoidPersistentListener(axeBtn.onClick, hud.OnAxeButton);
 
-        Button buildBtn = MakeCircleButton(canvasGo.transform, "Budowa", new Vector2(-292f, 64f), 164f,
+        Button buildBtn = MakeCircleButton(canvasGo.transform, "Budowa", new Vector2(-272f, 56f), 152f,
             anchor: new Vector2(1f, 0f), pivot: new Vector2(1f, 0f), fontSize: 27);
         hud.BuildLabel = FindLabel(buildBtn);
         hud.BuildLabel.fontStyle = FontStyle.Bold;
         UnityEventTools.AddVoidPersistentListener(buildBtn.onClick, hud.OnToggleBuildMenu);
 
-        Button useBtn = MakeCircleButton(canvasGo.transform, "Użyj", new Vector2(-48f, 310f), 142f,
+        Button useBtn = MakeCircleButton(canvasGo.transform, "Użyj", new Vector2(-44f, 286f), 134f,
             anchor: new Vector2(1f, 0f), pivot: new Vector2(1f, 0f), fontSize: 27);
         hud.UseLabel = FindLabel(useBtn);
         UnityEventTools.AddVoidPersistentListener(useBtn.onClick, hud.OnUseButton);
 
-        Button castBtn = MakeCircleButton(canvasGo.transform, "Łów", new Vector2(-222f, 290f), 142f,
+        Button castBtn = MakeCircleButton(canvasGo.transform, "Łów", new Vector2(-204f, 262f), 134f,
             anchor: new Vector2(1f, 0f), pivot: new Vector2(1f, 0f), fontSize: 27);
         hud.FishActionLabel = FindLabel(castBtn);
         UnityEventTools.AddVoidPersistentListener(castBtn.onClick, hud.OnFishButton);
 
         // Eat buttons: small circles in a row above the cluster.
-        Button berryBtn = MakeCircleButton(canvasGo.transform, "Jagoda", new Vector2(-48f, 486f), 108f,
+        Button berryBtn = MakeCircleButton(canvasGo.transform, "Jagoda", new Vector2(-44f, 444f), 98f,
             anchor: new Vector2(1f, 0f), pivot: new Vector2(1f, 0f), fontSize: 20);
         hud.BerryButtonLabel = FindLabel(berryBtn);
         UnityEventTools.AddVoidPersistentListener(berryBtn.onClick, hud.OnEatBerryButton);
-        Button meatBtn = MakeCircleButton(canvasGo.transform, "Mięso", new Vector2(-176f, 486f), 108f,
+        Button meatBtn = MakeCircleButton(canvasGo.transform, "Mięso", new Vector2(-158f, 444f), 98f,
             anchor: new Vector2(1f, 0f), pivot: new Vector2(1f, 0f), fontSize: 20);
         hud.MeatButtonLabel = FindLabel(meatBtn);
         UnityEventTools.AddVoidPersistentListener(meatBtn.onClick, hud.OnEatMeatButton);
-        Button fishBtn = MakeCircleButton(canvasGo.transform, "Ryba", new Vector2(-304f, 486f), 108f,
+        Button fishBtn = MakeCircleButton(canvasGo.transform, "Ryba", new Vector2(-272f, 444f), 98f,
             anchor: new Vector2(1f, 0f), pivot: new Vector2(1f, 0f), fontSize: 20);
         hud.FishButtonLabel = FindLabel(fishBtn);
         UnityEventTools.AddVoidPersistentListener(fishBtn.onClick, hud.OnEatFishButton);
@@ -271,7 +269,7 @@ public static class SceneBuilder
         hud.BuildMenuPanel = sheet;
         hud.BuildTitleText = MakeCenterText(sheet.transform, "Budowa", new Vector2(0f, 268f),
             new Vector2(700f, 64f), 38, TextAnchor.MiddleCenter);
-        hud.BuildTitleText.color = UiFactory.Amber;
+        hud.BuildTitleText.color = UiFactory.TextWhite;
         hud.BuildTitleText.fontStyle = FontStyle.Bold;
         Button sheetClose = MakeButton(sheet.transform, "Zamknij", new Vector2(400f, 268f), new Vector2(220f, 68f),
             centerAnchor: true, fontSize: 24);
@@ -304,7 +302,7 @@ public static class SceneBuilder
         hud.PlanPanel = planPanel;
         hud.PlanText = MakeCenterText(planPanel.transform, "", new Vector2(0f, 30f), new Vector2(840f, 980f), 27, TextAnchor.UpperLeft);
         Button planClose = MakeButton(planPanel.transform, "Zamknij", new Vector2(0f, -520f), new Vector2(340f, 92f),
-            centerAnchor: true, fontSize: 28, color: UiFactory.AmberSoft, labelColor: UiFactory.TextDark);
+            centerAnchor: true, fontSize: 28, color: UiFactory.AmberSoft, labelColor: UiFactory.TextWhite);
         hud.PlanCloseText = FindLabel(planClose);
         hud.PlanCloseText.fontStyle = FontStyle.Bold;
         UnityEventTools.AddVoidPersistentListener(planClose.onClick, hud.OnTogglePlan);
@@ -327,7 +325,7 @@ public static class SceneBuilder
         hud.CraftGoldenLabel = FindLabel(craftGold);
         UnityEventTools.AddVoidPersistentListener(craftGold.onClick, hud.OnCraftGoldenRod);
         Button invClose = MakeButton(invPanel.transform, "Zamknij", new Vector2(0f, -440f), new Vector2(340f, 92f),
-            centerAnchor: true, fontSize: 28, color: UiFactory.AmberSoft, labelColor: UiFactory.TextDark);
+            centerAnchor: true, fontSize: 28, color: UiFactory.AmberSoft, labelColor: UiFactory.TextWhite);
         hud.InventoryCloseText = FindLabel(invClose);
         hud.InventoryCloseText.fontStyle = FontStyle.Bold;
         UnityEventTools.AddVoidPersistentListener(invClose.onClick, hud.OnToggleInventory);
@@ -338,10 +336,10 @@ public static class SceneBuilder
         hud.PausePanel = pausePanel;
         hud.PauseTitleText = MakeCenterText(pausePanel.transform, "Pauza", new Vector2(0f, 230f),
             new Vector2(560f, 80f), 44, TextAnchor.MiddleCenter);
-        hud.PauseTitleText.color = UiFactory.Amber;
+        hud.PauseTitleText.color = UiFactory.TextWhite;
         hud.PauseTitleText.fontStyle = FontStyle.Bold;
         Button resumeBtn = MakeButton(pausePanel.transform, "Wznów", new Vector2(0f, 80f), new Vector2(420f, 116f),
-            centerAnchor: true, fontSize: 32, color: UiFactory.AmberSoft, labelColor: UiFactory.TextDark);
+            centerAnchor: true, fontSize: 32, color: UiFactory.AmberSoft, labelColor: UiFactory.TextWhite);
         hud.ResumeLabel = FindLabel(resumeBtn);
         hud.ResumeLabel.fontStyle = FontStyle.Bold;
         UnityEventTools.AddVoidPersistentListener(resumeBtn.onClick, hud.OnResumeButton);
@@ -366,41 +364,53 @@ public static class SceneBuilder
         // vertically, so the title top must stay under 540.
         GameObject main = MakeOverlay(canvas, "MainMenuPanel");
         menu.MainMenuPanel = main;
-        menu.TitleText = MakeCenterText(main.transform, "Bór: Wieża Przetrwania", new Vector2(0f, 430f),
-            new Vector2(980f, 120f), 76, TextAnchor.MiddleCenter, "TitleText");
+        menu.TitleText = MakeCenterText(main.transform, "Bór: Wieża Przetrwania", new Vector2(0f, 420f),
+            new Vector2(980f, 120f), 78, TextAnchor.MiddleCenter, "TitleText");
         menu.TitleText.fontStyle = FontStyle.Bold;
         menu.TitleText.color = UiFactory.TextWhite;
-        MakeShape(main.transform, "AccentLine", new Vector2(0f, 355f), new Vector2(240f, 7f),
-            UiFactory.Amber, anchor: new Vector2(0.5f, 0.5f), pivot: new Vector2(0.5f, 0.5f));
+        MakeShape(main.transform, "AccentLine", new Vector2(-86f, 348f), new Vector2(150f, 3f),
+            UiFactory.Gold, anchor: new Vector2(0.5f, 0.5f), pivot: new Vector2(0.5f, 0.5f));
+        MakeShape(main.transform, "AccentLine", new Vector2(86f, 348f), new Vector2(150f, 3f),
+            UiFactory.Gold, anchor: new Vector2(0.5f, 0.5f), pivot: new Vector2(0.5f, 0.5f));
+        GameObject diamond = MakeShape(main.transform, "OrnamentDiamond", new Vector2(0f, 348f),
+            new Vector2(18f, 18f), UiFactory.Gold, anchor: new Vector2(0.5f, 0.5f), pivot: new Vector2(0.5f, 0.5f));
+        diamond.transform.localRotation = Quaternion.Euler(0f, 0f, 45f);
 
-        Button contBtn = MakeButton(main.transform, "Kontynuuj", new Vector2(0f, 240f), new Vector2(620f, 128f),
-            centerAnchor: true, fontSize: 40, color: UiFactory.AmberSoft, labelColor: UiFactory.TextDark);
+        Button contBtn = MakeButton(main.transform, "Kontynuuj", new Vector2(0f, 110f), new Vector2(600f, 112f),
+            centerAnchor: true, fontSize: 40, color: UiFactory.AmberSoft, labelColor: UiFactory.TextWhite);
         menu.ContinueButtonText = FindLabel(contBtn);
         menu.ContinueButtonText.fontStyle = FontStyle.Bold;
         UnityEventTools.AddVoidPersistentListener(contBtn.onClick, menu.OnContinue);
-        Button newBtn = MakeButton(main.transform, "Nowa gra", new Vector2(0f, 100f), new Vector2(620f, 128f),
+        Button newBtn = MakeButton(main.transform, "Nowa gra", new Vector2(0f, -18f), new Vector2(600f, 112f),
             centerAnchor: true, fontSize: 40);
         menu.NewButtonText = FindLabel(newBtn);
         UnityEventTools.AddVoidPersistentListener(newBtn.onClick, menu.OnNewGame);
-        Button setBtn = MakeButton(main.transform, "Ustawienia", new Vector2(0f, -40f), new Vector2(620f, 128f),
+        Button setBtn = MakeButton(main.transform, "Ustawienia", new Vector2(0f, -146f), new Vector2(600f, 112f),
             centerAnchor: true, fontSize: 40);
         menu.SettingsButtonText = FindLabel(setBtn);
         UnityEventTools.AddVoidPersistentListener(setBtn.onClick, menu.OnOpenSettings);
-        Button howBtn = MakeButton(main.transform, "Jak grać", new Vector2(0f, -180f), new Vector2(620f, 128f),
+        Button howBtn = MakeButton(main.transform, "Jak grać", new Vector2(0f, -274f), new Vector2(600f, 112f),
             centerAnchor: true, fontSize: 40);
         menu.HowToButtonText = FindLabel(howBtn);
         UnityEventTools.AddVoidPersistentListener(howBtn.onClick, menu.OnOpenHowTo);
-        Button googleBtn = MakeButton(main.transform, "Google: Sign in", new Vector2(0f, -330f), new Vector2(620f, 104f),
+        Button googleBtn = MakeButton(main.transform, "Google: Sign in", new Vector2(0f, -398f), new Vector2(520f, 92f),
             centerAnchor: true, fontSize: 32, color: UiFactory.ChipTeal);
         menu.GoogleButtonText = FindLabel(googleBtn);
         UnityEventTools.AddVoidPersistentListener(googleBtn.onClick, menu.OnGoogleButton);
+        Text version = MakeLabel(main.transform, "v5", new Vector2(28f, -28f), TextAnchor.MiddleLeft, "VersionText");
+        version.fontSize = 20;
+        version.color = UiFactory.TextDim;
+        RectTransform vrt = version.GetComponent<RectTransform>();
+        vrt.anchorMin = vrt.anchorMax = new Vector2(0f, 0f);
+        vrt.pivot = new Vector2(0f, 0f);
+        vrt.anchoredPosition = new Vector2(28f, 22f);
 
         // Settings: language pills (7) + camera slider.
         GameObject settings = MakePanel(canvas, "SettingsPanel", Vector2.zero, new Vector2(920f, 1020f), center: true);
         menu.SettingsPanel = settings;
         menu.SettingsTitleText = MakeCenterText(settings.transform, "Ustawienia", new Vector2(0f, 420f),
             new Vector2(820f, 90f), 46, TextAnchor.MiddleCenter);
-        menu.SettingsTitleText.color = UiFactory.Amber;
+        menu.SettingsTitleText.color = UiFactory.TextWhite;
         menu.SettingsTitleText.fontStyle = FontStyle.Bold;
         menu.LanguageLabelText = MakeCenterText(settings.transform, "Język", new Vector2(0f, 322f),
             new Vector2(820f, 60f), 32, TextAnchor.MiddleCenter);
@@ -430,7 +440,7 @@ public static class SceneBuilder
         menu.CameraLabelText.color = UiFactory.TextDim;
         menu.CameraSlider = MakeSlider(settings.transform, new Vector2(0f, -76f), new Vector2(640f, 52f));
         Button setBack = MakeButton(settings.transform, "Wstecz", new Vector2(0f, -250f), new Vector2(380f, 110f),
-            centerAnchor: true, fontSize: 34, color: UiFactory.AmberSoft, labelColor: UiFactory.TextDark);
+            centerAnchor: true, fontSize: 34, color: UiFactory.AmberSoft, labelColor: UiFactory.TextWhite);
         menu.SettingsBackText = FindLabel(setBack);
         menu.SettingsBackText.fontStyle = FontStyle.Bold;
         UnityEventTools.AddVoidPersistentListener(setBack.onClick, menu.OnBackToMenu);
@@ -441,12 +451,12 @@ public static class SceneBuilder
         menu.HowToPanel = howto;
         menu.HowToTitleText = MakeCenterText(howto.transform, "Jak grać", new Vector2(0f, 560f),
             new Vector2(840f, 90f), 46, TextAnchor.MiddleCenter);
-        menu.HowToTitleText.color = UiFactory.Amber;
+        menu.HowToTitleText.color = UiFactory.TextWhite;
         menu.HowToTitleText.fontStyle = FontStyle.Bold;
         menu.HowToBodyText = MakeCenterText(howto.transform, "", new Vector2(0f, 60f),
             new Vector2(840f, 880f), 30, TextAnchor.UpperLeft);
         Button howBack = MakeButton(howto.transform, "Wstecz", new Vector2(0f, -540f), new Vector2(380f, 110f),
-            centerAnchor: true, fontSize: 34, color: UiFactory.AmberSoft, labelColor: UiFactory.TextDark);
+            centerAnchor: true, fontSize: 34, color: UiFactory.AmberSoft, labelColor: UiFactory.TextWhite);
         menu.HowToBackText = FindLabel(howBack);
         menu.HowToBackText.fontStyle = FontStyle.Bold;
         UnityEventTools.AddVoidPersistentListener(howBack.onClick, menu.OnBackToMenu);
@@ -618,16 +628,16 @@ public static class SceneBuilder
         return t;
     }
 
-    /// <summary>Resource pill chip top-right: caption left, value right.</summary>
+    /// <summary>Minimal resource row top-right: dim caption, bold value, no box.</summary>
     private static Text MakeChip(Transform parent, float y, string caption, out Text captionText)
     {
-        GameObject chip = MakeShape(parent, "Chip_" + caption, new Vector2(-36f, y),
-            new Vector2(330f, 48f), UiFactory.ChipTeal, anchor: new Vector2(1f, 1f), pivot: new Vector2(1f, 1f));
-        captionText = MakeCenterText(chip.transform, caption, new Vector2(-70f, 0f),
-            new Vector2(190f, 48f), 24, TextAnchor.MiddleLeft);
+        GameObject chip = MakeShape(parent, "Res_" + caption, new Vector2(-36f, y),
+            new Vector2(320f, 42f), new Color(0f, 0f, 0f, 0f), anchor: new Vector2(1f, 1f), pivot: new Vector2(1f, 1f));
+        captionText = MakeCenterText(chip.transform, caption, new Vector2(-64f, 0f),
+            new Vector2(192f, 42f), 23, TextAnchor.MiddleRight);
         captionText.color = UiFactory.TextDim;
         Text value = MakeCenterText(chip.transform, "0", new Vector2(112f, 0f),
-            new Vector2(96f, 48f), 27, TextAnchor.MiddleRight);
+            new Vector2(96f, 42f), 27, TextAnchor.MiddleRight);
         value.fontStyle = FontStyle.Bold;
         return value;
     }
@@ -718,27 +728,27 @@ public static class SceneBuilder
         rt.anchorMin = rt.anchorMax = new Vector2(0f, 0f);
         rt.pivot = new Vector2(0.5f, 0.5f);
         rt.anchoredPosition = new Vector2(206f, 206f);
-        rt.sizeDelta = new Vector2(300f, 300f);
+        rt.sizeDelta = new Vector2(284f, 284f);
         Image baseImg = baseGo.AddComponent<Image>();
-        baseImg.color = new Color(0.05f, 0.16f, 0.14f, 0.45f);
+        baseImg.color = new Color(1f, 1f, 1f, 0.42f);
 
         // Rim ring behind the knob.
         GameObject ringGo = new GameObject("IconDot");
         ringGo.transform.SetParent(baseGo.transform, false);
         RectTransform rrt = ringGo.AddComponent<RectTransform>();
         rrt.anchorMin = rrt.anchorMax = new Vector2(0.5f, 0.5f);
-        rrt.sizeDelta = new Vector2(236f, 236f);
+        rrt.sizeDelta = new Vector2(222f, 222f);
         Image ringImg = ringGo.AddComponent<Image>();
-        ringImg.color = new Color(1f, 1f, 1f, 0.10f);
+        ringImg.color = new Color(1f, 1f, 1f, 0.16f);
         ringImg.raycastTarget = false;
 
         GameObject knobGo = new GameObject("Knob");
         knobGo.transform.SetParent(baseGo.transform, false);
         RectTransform krt = knobGo.AddComponent<RectTransform>();
         krt.anchorMin = krt.anchorMax = new Vector2(0.5f, 0.5f);
-        krt.sizeDelta = new Vector2(128f, 128f);
+        krt.sizeDelta = new Vector2(118f, 118f);
         Image knobImg = knobGo.AddComponent<Image>();
-        knobImg.color = new Color(0.97f, 0.98f, 0.96f, 0.55f);
+        knobImg.color = new Color(1f, 1f, 1f, 0.72f);
         knobImg.raycastTarget = false;
 
         VirtualJoystick joy = baseGo.AddComponent<VirtualJoystick>();

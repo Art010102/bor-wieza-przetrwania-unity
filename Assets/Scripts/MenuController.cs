@@ -204,7 +204,7 @@ public class MenuController : MonoBehaviour
             if (LanguagePillTexts != null && i < LanguagePillTexts.Length && LanguagePillTexts[i] != null)
             {
                 LanguagePillTexts[i].text = Localization.LanguageNames[i];
-                LanguagePillTexts[i].color = active ? UiFactory.TextDark : UiFactory.TextWhite;
+                LanguagePillTexts[i].color = active ? UiFactory.Gold : UiFactory.TextWhite;
                 LanguagePillTexts[i].fontStyle = active ? FontStyle.Bold : FontStyle.Normal;
             }
         }

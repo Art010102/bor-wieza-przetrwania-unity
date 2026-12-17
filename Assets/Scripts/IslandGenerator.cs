@@ -88,7 +88,7 @@ public class IslandGenerator : MonoBehaviour
     /// </summary>
     // Build stamp logged every Play so a screenshot proves which
     // code actually ran in the editor (stale-code rounds cost days).
-    public const string BuildStamp = "2026-12-17 terrain v4";
+    public const string BuildStamp = "2026-12-17 genshin-ui v5";
 
     public void BuildWorld()
     {
