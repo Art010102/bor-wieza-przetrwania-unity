@@ -35,6 +35,12 @@ public class PlayerController : MonoBehaviour
     private GameObject _legR;
     private IslandGenerator _island;
 
+    // Hero obstacle collision: movement writes the transform directly
+    // (no Rigidbody/CharacterController), so tree trunks are enforced
+    // by deterministic circle push-out against their colliders.
+    private const float HeroRadius = 0.42f;
+    private static readonly Collider[] ObstacleBuffer = new Collider[32];
+
     public bool IsDead => Hp <= 0;
 
     /// <summary>Disabled while sailing (BoatSystem drives the transform) .</summary>
@@ -178,10 +184,57 @@ public class PlayerController : MonoBehaviour
         if (!onLand && GameManager.Instance != null && GameManager.Instance.Neighbors != null)
             onLand = GameManager.Instance.Neighbors.IsLandAt(next, -2.5f);
         if (!onLand) return;
-        transform.position = next;
+        transform.position = ResolveObstacleCollision(next);
 
         Quaternion target = Quaternion.LookRotation(dir, Vector3.up);
         transform.rotation = Quaternion.Slerp(transform.rotation, target, TurnSpeed * Time.deltaTime);
+    }
+
+    /// <summary>
+    /// Pushes the hero out of tree/palm trunks (ResourceNode Wood) and
+    /// rocks. Bushes and grass stay walk-through. Push-out preserves
+    /// the tangential movement component, so the hero slides around
+    /// trunks instead of sticking. Axe range is unaffected: closest
+    /// trunk-centre distance is trunk radius + HeroRadius (about
+    /// 0.97-1.14), well inside the axe overlap sphere.
+    /// </summary>
+    private Vector3 ResolveObstacleCollision(Vector3 pos)
+    {
+        for (int iter = 0; iter < 3; iter++)
+        {
+            int count = Physics.OverlapSphereNonAlloc(
+                pos + Vector3.up * 0.9f, HeroRadius + 0.9f, ObstacleBuffer);
+            bool pushed = false;
+            for (int i = 0; i < count; i++)
+            {
+                Collider col = ObstacleBuffer[i];
+                if (col == null || col.transform.IsChildOf(transform)) continue;
+                ResourceNode node = col.GetComponentInParent<ResourceNode>();
+                bool isTrunk = node != null && node.Kind == ResourceKind.Wood && !node.IsDepleted;
+                bool isRock = col.gameObject.name == "Rock" || col.gameObject.name == "Rock_Glb";
+                if (!isTrunk && !isRock) continue;
+
+                float obstacleRadius;
+                Vector3 scale = col.transform.lossyScale;
+                float scaleXZ = Mathf.Max(Mathf.Abs(scale.x), Mathf.Abs(scale.z));
+                if (col is CapsuleCollider capsule) obstacleRadius = capsule.radius * scaleXZ;
+                else if (col is SphereCollider sphere) obstacleRadius = sphere.radius * scaleXZ;
+                else continue;
+
+                Vector3 center = col.bounds.center;
+                Vector2 delta = new Vector2(pos.x - center.x, pos.z - center.z);
+                float minDist = obstacleRadius + HeroRadius;
+                float dist = delta.magnitude;
+                if (dist >= minDist) continue;
+                delta = dist < 0.0001f ? Vector2.right : delta / dist;
+                pos.x = center.x + delta.x * minDist;
+                pos.z = center.z + delta.y * minDist;
+                pushed = true;
+            }
+            if (!pushed) break;
+        }
+        pos.y = 0f;
+        return pos;
     }
 
     private void UpdateHunger()

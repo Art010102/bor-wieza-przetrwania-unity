@@ -10,7 +10,6 @@ using UnityEngine;
 public static class MatUtil
 {
     private static readonly Dictionary<Color, Material> Cache = new Dictionary<Color, Material>();
-    private static Material _vertexColorMaterial;
 
     // Unity 7 disables the Built-In Render Pipeline, so every procedural
     // material uses URP Lit. Alpha below 1 (the build ghost) switches the
@@ -39,18 +38,25 @@ public static class MatUtil
     }
 
     /// <summary>
-    /// Shared material for vertex-coloured terrain. The custom
-    /// Bor/VertexColorLit shader (Assets/Shaders) replaces the Built-In
-    /// Sprites/Default trick; URP Unlit is only a last-resort fallback
-    /// and does not show vertex colours.
+    /// Terrain material: the island tint is baked into a texture and
+    /// rendered with stock URP Lit. The previous custom
+    /// Bor/VertexColorLit shader was the only non-stock shader in the
+    /// scene and the terrain disc did not draw in the real editor
+    /// (water and trees rendered, land did not), so the terrain no
+    /// longer depends on it. Cull is off so winding can never hide
+    /// the disc from above.
     /// </summary>
-    public static Material VertexColorMaterial()
+    public static Material TerrainMaterial(Texture2D texture)
     {
-        if (_vertexColorMaterial != null) return _vertexColorMaterial;
-        Shader shader = Shader.Find("Bor/VertexColorLit");
+        Shader shader = Shader.Find("Universal Render Pipeline/Lit");
         if (shader == null) shader = Shader.Find("Universal Render Pipeline/Unlit");
-        _vertexColorMaterial = new Material(shader);
-        return _vertexColorMaterial;
+        Material mat = new Material(shader);
+        mat.SetColor("_BaseColor", Color.white);
+        if (texture != null) mat.SetTexture("_BaseMap", texture);
+        mat.SetFloat("_Smoothness", 0.05f);
+        mat.SetFloat("_Metallic", 0f);
+        mat.SetFloat("_Cull", 0f); // Cull Off
+        return mat;
     }
 
     public static GameObject Part(GameObject parent, PrimitiveType type, Vector3 pos, Vector3 scale, Color color, string name)
@@ -102,6 +108,7 @@ public static class MatUtil
         mesh.SetVertices(verts);
         mesh.SetTriangles(tris, 0);
         mesh.RecalculateNormals();
+        mesh.RecalculateBounds();
         return mesh;
     }
 }

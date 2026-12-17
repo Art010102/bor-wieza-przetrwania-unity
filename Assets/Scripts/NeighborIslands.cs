@@ -3,7 +3,7 @@ using UnityEngine;
 
 /// <summary>
 /// The three neighbour islands of the web version expansion, reached by
-/// boat. Each is a small vertex-colored disc with its own biome and
+/// boat. Each is a small textured disc with its own biome and
 /// beasts:
 /// - Rocky island: grey stone ground, 2 bears and a boar.
 /// - Meadow island: bright grass, 4 fast boars, a few trees.
@@ -46,11 +46,12 @@ public class NeighborIslands : MonoBehaviour
 
         const int radial = 40;
         const int rings = 8;
+        float extent = radius * 1.15f;
         var verts = new List<Vector3>();
-        var colors = new List<Color>();
+        var uvs = new List<Vector2>();
         var tris = new List<int>();
         verts.Add(center + new Vector3(0f, IslandGenerator.PlateauHeight, 0f));
-        colors.Add(main);
+        uvs.Add(new Vector2(0.5f, 0.5f));
         for (int ring = 1; ring <= rings; ring++)
         {
             float t = (float)ring / rings;
@@ -59,9 +60,10 @@ public class NeighborIslands : MonoBehaviour
                 float angle = (float)i / radial * Mathf.PI * 2f;
                 float r = t * radius * (1f + 0.06f * Mathf.Sin(angle * 5f + ring));
                 float y = IslandGenerator.TerrainHeightAt(t);
-                verts.Add(center + new Vector3(Mathf.Cos(angle) * r, y, Mathf.Sin(angle) * r));
-                colors.Add(t > 0.88f ? new Color(0.90f, 0.82f, 0.58f)
-                    : Color.Lerp(main, accent, Mathf.PerlinNoise(angle * 2.2f, t * 5f)));
+                float lx = Mathf.Cos(angle) * r;
+                float lz = Mathf.Sin(angle) * r;
+                verts.Add(center + new Vector3(lx, y, lz));
+                uvs.Add(new Vector2(lx / (2f * extent) + 0.5f, lz / (2f * extent) + 0.5f));
             }
         }
         for (int i = 0; i < radial; i++)
@@ -81,15 +83,24 @@ public class NeighborIslands : MonoBehaviour
         }
         Mesh mesh = new Mesh { name = name + "Terrain" };
         mesh.SetVertices(verts);
-        mesh.SetColors(colors);
+        mesh.SetUVs(0, uvs);
         mesh.SetTriangles(tris, 0);
         mesh.RecalculateNormals();
+        mesh.RecalculateBounds();
+        // Vertices are world-space and the GameObject sits at the
+        // origin, so bounds must explicitly cover the island centre.
+        mesh.bounds = new Bounds(
+            center + new Vector3(0f, (IslandGenerator.PlateauHeight + IslandGenerator.SeabedHeight) * 0.5f, 0f),
+            new Vector3(extent * 2f, 4f, extent * 2f));
 
         GameObject go = new GameObject(name);
+        go.layer = 0;
         go.transform.SetParent(transform, false);
         go.AddComponent<MeshFilter>().sharedMesh = mesh;
         MeshRenderer mr = go.AddComponent<MeshRenderer>();
-        mr.sharedMaterial = MatUtil.VertexColorMaterial();
+        mr.enabled = true;
+        mr.receiveShadows = true;
+        mr.sharedMaterial = MatUtil.TerrainMaterial(MakeIslandTexture(center, radius, extent, main, accent));
 
         // Decoration: rocks on the rocky island, trees on the meadow island.
         if (rocky)
@@ -121,6 +132,33 @@ public class NeighborIslands : MonoBehaviour
         float buoyAngle = Random.Range(0f, Mathf.PI * 2f);
         Vector3 buoy = center + new Vector3(Mathf.Cos(buoyAngle), 0f, Mathf.Sin(buoyAngle)) * (radius * 1.12f);
         FishingSpots.Add(buoy);
+    }
+
+    private static Texture2D MakeIslandTexture(Vector3 center, float radius, float extent, Color main, Color accent)
+    {
+        const int size = 256;
+        var tex = new Texture2D(size, size, TextureFormat.RGBA32, true)
+        {
+            wrapMode = TextureWrapMode.Clamp,
+            filterMode = FilterMode.Bilinear,
+            anisoLevel = 4
+        };
+        var px = new Color32[size * size];
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                float lx = (x / (float)(size - 1) - 0.5f) * 2f * extent;
+                float lz = (y / (float)(size - 1) - 0.5f) * 2f * extent;
+                float t = Mathf.Sqrt(lx * lx + lz * lz) / radius;
+                px[y * size + x] = t > 0.88f
+                    ? new Color(0.90f, 0.82f, 0.58f)
+                    : Color.Lerp(main, accent, Mathf.PerlinNoise((center.x + lx) * 0.08f, (center.z + lz) * 0.08f));
+            }
+        }
+        tex.SetPixels32(px);
+        tex.Apply();
+        return tex;
     }
 
     private static Vector2 RandomPoint(Vector3 center, float maxR)

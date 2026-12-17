@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// Procedural round island: a disc mesh with vertex colors (sand ring,
+/// Procedural round island: a disc mesh with a baked ground texture (sand ring,
 /// meadow with noise variation, darker forest floor patches), an animated
 /// water disc around it, trees, bushes, rocks and instanced grass tufts.
 /// Land shape uses an uneven shoreline factor, as in the web version.
@@ -110,11 +110,14 @@ public class IslandGenerator : MonoBehaviour
     private void BuildTerrain()
     {
         var verts = new List<Vector3>();
-        var colors = new List<Color>();
+        var uvs = new List<Vector2>();
         var tris = new List<int>();
+        // Texture/bounds extent: shoreline factor peaks at about 1.19,
+        // so the disc reaches about 105 units; 110 covers it.
+        float extent = IslandRadius * 1.25f;
 
         verts.Add(new Vector3(0f, PlateauHeight, 0f));
-        colors.Add(MeadowColor(0f, 0f));
+        uvs.Add(new Vector2(0.5f, 0.5f));
 
         for (int ring = 1; ring <= RingSegments; ring++)
         {
@@ -124,8 +127,10 @@ public class IslandGenerator : MonoBehaviour
                 float angle = (float)i / RadialSegments * Mathf.PI * 2f;
                 float r = t * IslandRadius * ShorelineFactor(angle);
                 float y = TerrainHeightAt(t);
-                verts.Add(new Vector3(Mathf.Cos(angle) * r, y, Mathf.Sin(angle) * r));
-                colors.Add(GroundColor(t, angle, r));
+                float x = Mathf.Cos(angle) * r;
+                float z = Mathf.Sin(angle) * r;
+                verts.Add(new Vector3(x, y, z));
+                uvs.Add(new Vector2(x / (2f * extent) + 0.5f, z / (2f * extent) + 0.5f));
             }
         }
 
@@ -154,39 +159,78 @@ public class IslandGenerator : MonoBehaviour
 
         Mesh mesh = new Mesh { name = "IslandTerrain" };
         mesh.SetVertices(verts);
-        mesh.SetColors(colors);
+        mesh.SetUVs(0, uvs);
         mesh.SetTriangles(tris, 0);
         mesh.RecalculateNormals();
+        mesh.RecalculateBounds();
+        // Explicit island-sized bounds: frustum culling must never
+        // drop the whole disc because of a stale/zero bounding volume.
+        mesh.bounds = new Bounds(
+            new Vector3(0f, (PlateauHeight + SeabedHeight) * 0.5f, 0f),
+            new Vector3(extent * 2f, 4f, extent * 2f));
 
         GameObject go = new GameObject("Terrain");
+        go.layer = 0;
         go.transform.SetParent(transform, false);
         MeshFilter mf = go.AddComponent<MeshFilter>();
         mf.sharedMesh = mesh;
         MeshRenderer mr = go.AddComponent<MeshRenderer>();
-        mr.sharedMaterial = VertexColorMaterial();
+        mr.enabled = true;
+        mr.receiveShadows = true;
+        mr.sharedMaterial = MatUtil.TerrainMaterial(MakeTerrainTexture(extent));
         go.AddComponent<MeshCollider>().sharedMesh = mesh;
+        Debug.Log("Bor: terrain built, plateauY=" + PlateauHeight +
+                  " waterTopY=" + WaterLevel + " bounds=" + mesh.bounds.size +
+                  " material=" + mr.sharedMaterial.shader.name);
     }
 
-    private Color GroundColor(float t, float angle, float r)
+    /// <summary>
+    /// Bakes meadow/sand tint into a texture sampled by planar UVs.
+    /// Stock URP Lit + texture replaces the custom vertex-colour
+    /// shader, which was the only non-stock shader in the scene while
+    /// the land failed to draw in the real editor.
+    /// </summary>
+    private Texture2D MakeTerrainTexture(float extent)
+    {
+        const int size = 512;
+        var tex = new Texture2D(size, size, TextureFormat.RGBA32, true)
+        {
+            wrapMode = TextureWrapMode.Clamp,
+            filterMode = FilterMode.Bilinear,
+            anisoLevel = 4,
+            name = "IslandTerrainTexture"
+        };
+        var px = new Color32[size * size];
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                float wx = (x / (float)(size - 1) - 0.5f) * 2f * extent;
+                float wz = (y / (float)(size - 1) - 0.5f) * 2f * extent;
+                float angle = Mathf.Atan2(wz, wx);
+                float r = Mathf.Sqrt(wx * wx + wz * wz);
+                float t = r / (IslandRadius * ShorelineFactor(angle));
+                px[y * size + x] = GroundColor(t, wx, wz);
+            }
+        }
+        tex.SetPixels32(px);
+        tex.Apply();
+        return tex;
+    }
+
+    private Color GroundColor(float t, float wx, float wz)
     {
         if (t > 0.92f) return new Color(0.82f, 0.70f, 0.46f); // wet sand at the waterline
         if (t > 0.84f) return new Color(0.93f, 0.83f, 0.59f); // dry sand beach ring
-        return MeadowColor(angle, r);
+        return MeadowColor(wx, wz);
     }
 
-    private Color MeadowColor(float a, float b)
+    private Color MeadowColor(float wx, float wz)
     {
-        float n = Mathf.PerlinNoise(a * 3.1f + 10f, b * 3.1f + 4f);
+        float n = Mathf.PerlinNoise(wx * 0.08f + 10f, wz * 0.08f + 4f);
         Color light = new Color(0.47f, 0.69f, 0.29f);
         Color dark = new Color(0.27f, 0.49f, 0.21f);
         return Color.Lerp(dark, light, n);
-    }
-
-    private static Material VertexColorMaterial()
-    {
-        // Vertex colours carry the terrain tint; Bor/VertexColorLit is
-        // the URP shader for that (see MatUtil.VertexColorMaterial).
-        return MatUtil.VertexColorMaterial();
     }
 
     private void BuildWater()
@@ -318,6 +362,12 @@ public class IslandGenerator : MonoBehaviour
                 wrapper.transform.position = new Vector3(p.x, GroundHeightAt(p), p.y);
                 glbRock = ModelSlots.SpawnChildVariant(ModelSlots.StoneFile, i, wrapper.transform);
                 if (glbRock == null) Destroy(wrapper);
+                else
+                {
+                    SphereCollider rockCol = wrapper.AddComponent<SphereCollider>();
+                    rockCol.center = new Vector3(0f, 0.5f, 0f);
+                    rockCol.radius = 0.7f;
+                }
             }
             if (glbRock == null)
             {
@@ -325,6 +375,8 @@ public class IslandGenerator : MonoBehaviour
                     new Vector3(p.x, GroundHeightAt(p) - 0.25f, p.y), new Vector3(Random.Range(0.8f, 1.6f), Random.Range(0.6f, 1.0f), Random.Range(0.8f, 1.6f)),
                     new Color(0.45f, 0.45f, 0.47f), "Rock");
                 rock.name = "Rock";
+                SphereCollider rockCol = rock.AddComponent<SphereCollider>();
+                rockCol.radius = 0.5f; // scaled by the rock transform
             }
         }
 
