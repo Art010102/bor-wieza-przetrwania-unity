@@ -53,7 +53,7 @@ public class MenuController : MonoBehaviour
         {
             CameraSlider.minValue = 9f;
             CameraSlider.maxValue = 30f;
-            CameraSlider.value = 12.5f;
+            CameraSlider.value = 11f;
             CameraSlider.onValueChanged.AddListener(OnCameraDistanceChanged);
             // Enforce the design distance at startup: CameraFollow.Distance
             // is serialized into the generated scene, so a scene built

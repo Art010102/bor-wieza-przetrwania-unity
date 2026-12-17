@@ -93,7 +93,7 @@ public static class ModelSlots
             { TreeSceneFile,  new SlotScale(5.5f, 0f) },
             { TreesFile,      new SlotScale(5.5f, 0f) },
             { StoneFile,      new SlotScale(1.2f, 1.5f) },
-            { HeroFile,       new SlotScale(1.85f, 0f) },
+            { HeroFile,       new SlotScale(2.0f, 0f) }, // taller so the hero reads from the top-down camera
             { PalisadeFile,   new SlotScale(2.6f, 0f) },
             { VikingHouseFile, new SlotScale(5f, 7f) },
             { WatchtowerFile, new SlotScale(7f, 0f) },

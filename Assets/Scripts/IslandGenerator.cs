@@ -78,17 +78,21 @@ public class IslandGenerator : MonoBehaviour
         return r < LandRadiusAt(worldPos) - margin;
     }
 
-    /// <summary>Random point on land; maxRadiusFactor 1 = up to the beach.</summary>
-    public Vector2 RandomLandPoint(float maxRadiusFactor = 0.92f)
+    /// <summary>
+    /// Random point at normalized shoreline radius t &lt;= maxT, where
+    /// t = r / (IslandRadius * ShorelineFactor(angle)) and the
+    /// waterline sits at t about 0.92. Sampling t directly (instead
+    /// of metres against the nominal radius) guarantees the limit in
+    /// every direction: the old metre sampling let trees reach
+    /// t about 0.98 in bays where the shoreline factor dips to 0.81,
+    /// which put trees in the sea.
+    /// </summary>
+    public Vector2 RandomLandPoint(float maxT = 0.84f)
     {
-        for (int tries = 0; tries < 24; tries++)
-        {
-            float angle = Random.Range(0f, Mathf.PI * 2f);
-            float r = Mathf.Sqrt(Random.value) * IslandRadius * maxRadiusFactor;
-            Vector2 p = new Vector2(Mathf.Cos(angle) * r, Mathf.Sin(angle) * r);
-            if (IsLand(new Vector3(p.x, 0f, p.y), 1.5f)) return p;
-        }
-        return Vector2.zero;
+        float angle = Random.Range(0f, Mathf.PI * 2f);
+        float t = Mathf.Sqrt(Random.value) * maxT;
+        float r = t * IslandRadius * ShorelineFactor(angle);
+        return new Vector2(Mathf.Cos(angle) * r, Mathf.Sin(angle) * r);
     }
 
     private bool _built;
@@ -107,42 +111,106 @@ public class IslandGenerator : MonoBehaviour
         Populate();
     }
 
+    // Grass/sand boundary: organic wobble around t=0.875 so the seam
+    // follows the shoreline shape instead of a perfect circle.
+    private static float BeachEdgeT(float angle)
+    {
+        return 0.875f + 0.02f * Mathf.Sin(angle * 7f + 2f)
+                      + 0.012f * Mathf.Sin(angle * 13f + 0.7f);
+    }
+
     private void BuildTerrain()
     {
-        var verts = new List<Vector3>();
-        var uvs = new List<Vector2>();
-        var tris = new List<int>();
-        // Texture/bounds extent: shoreline factor peaks at about 1.19,
-        // so the disc reaches about 105 units; 110 covers it.
+        // Bounds extent: shoreline factor peaks at about 1.19, so the
+        // disc reaches about 105 units; 110 covers it.
         float extent = IslandRadius * 1.25f;
 
-        verts.Add(new Vector3(0f, PlateauHeight, 0f));
-        uvs.Add(new Vector2(0.5f, 0.5f));
-
-        for (int ring = 1; ring <= RingSegments; ring++)
+        if (!GroundTextures.Available)
         {
-            float t = (float)ring / RingSegments;
+            // Textures not downloaded yet: single disc with the baked
+            // tint texture (natural colours, no neon) until
+            // BorAutoFetch delivers the real grass/sand maps.
+            Mesh fallback = BuildDiscMesh(
+                angle => 1f, RingSegments,
+                (x, z) => new Vector2(x / (2f * extent) + 0.5f, z / (2f * extent) + 0.5f),
+                extent);
+            AddTerrainObject("Terrain", fallback,
+                MatUtil.TerrainMaterial(MakeTerrainTexture(extent)));
+            Debug.LogWarning("Bor: ground textures not present yet, using baked tint. " +
+                             "BorAutoFetch downloads them on editor open.");
+            return;
+        }
+
+        // Real CC0 textures: grass disc inland, sand ring on the
+        // beach, partitioned at the wobbled BeachEdgeT boundary.
+        // World-space tiling UVs keep detail crisp at gameplay
+        // camera distance (grass tile 5 m, sand tile 9 m).
+        Mesh grass = BuildDiscMesh(
+            BeachEdgeT, RingSegments,
+            (x, z) => new Vector2(x / 5f, z / 5f), extent);
+        AddTerrainObject("TerrainGrass", grass,
+            GroundTextures.GroundMaterial(
+                GroundTextures.GrassDiffuse, GroundTextures.GrassNormal,
+                new Color(0.84f, 0.90f, 0.80f)));
+
+        Mesh sand = BuildRingMesh(
+            BeachEdgeT, new[] { 0.92f, 0.96f, 1f },
+            (x, z) => new Vector2(x / 9f, z / 9f), extent);
+        AddTerrainObject("TerrainSand", sand,
+            GroundTextures.GroundMaterial(
+                GroundTextures.SandDiffuse, GroundTextures.SandNormal,
+                new Color(1f, 0.97f, 0.90f)));
+
+        Debug.Log("Bor: terrain built with CC0 grass/sand textures, plateauY=" +
+                  PlateauHeight + " waterTopY=" + WaterLevel);
+    }
+
+    private void AddTerrainObject(string name, Mesh mesh, Material material)
+    {
+        GameObject go = new GameObject(name);
+        go.layer = 0;
+        go.transform.SetParent(transform, false);
+        go.AddComponent<MeshFilter>().sharedMesh = mesh;
+        MeshRenderer mr = go.AddComponent<MeshRenderer>();
+        mr.enabled = true;
+        mr.receiveShadows = true;
+        mr.sharedMaterial = material;
+        go.AddComponent<MeshCollider>().sharedMesh = mesh;
+    }
+
+    private Vector3 RingVertex(float angle, float t)
+    {
+        float r = t * IslandRadius * ShorelineFactor(angle);
+        return new Vector3(Mathf.Cos(angle) * r, TerrainHeightAt(t),
+                           Mathf.Sin(angle) * r);
+    }
+
+    /// <summary>Disc from the centre out to tEdge(angle) per direction.</summary>
+    private Mesh BuildDiscMesh(System.Func<float, float> tEdge, int rings,
+        System.Func<float, float, Vector2> uvOf, float extent)
+    {
+        var verts = new List<Vector3> { new Vector3(0f, PlateauHeight, 0f) };
+        var uvs = new List<Vector2> { uvOf(0f, 0f) };
+        var tris = new List<int>();
+
+        for (int ring = 1; ring <= rings; ring++)
+        {
+            float f = (float)ring / rings;
             for (int i = 0; i < RadialSegments; i++)
             {
                 float angle = (float)i / RadialSegments * Mathf.PI * 2f;
-                float r = t * IslandRadius * ShorelineFactor(angle);
-                float y = TerrainHeightAt(t);
-                float x = Mathf.Cos(angle) * r;
-                float z = Mathf.Sin(angle) * r;
-                verts.Add(new Vector3(x, y, z));
-                uvs.Add(new Vector2(x / (2f * extent) + 0.5f, z / (2f * extent) + 0.5f));
+                Vector3 v = RingVertex(angle, tEdge(angle) * f);
+                verts.Add(v);
+                uvs.Add(uvOf(v.x, v.z));
             }
         }
-
-        // Center fan.
         for (int i = 0; i < RadialSegments; i++)
         {
             int cur = 1 + i;
             int next = 1 + (i + 1) % RadialSegments;
             tris.Add(0); tris.Add(next); tris.Add(cur);
         }
-        // Rings.
-        for (int ring = 0; ring < RingSegments - 1; ring++)
+        for (int ring = 0; ring < rings - 1; ring++)
         {
             int startA = 1 + ring * RadialSegments;
             int startB = startA + RadialSegments;
@@ -156,7 +224,49 @@ public class IslandGenerator : MonoBehaviour
                 tris.Add(b); tris.Add(d); tris.Add(c);
             }
         }
+        return FinishMesh(verts, uvs, tris, extent);
+    }
 
+    /// <summary>Ring from tInner(angle) out through fixed outer t rings.</summary>
+    private Mesh BuildRingMesh(System.Func<float, float> tInner, float[] outerTs,
+        System.Func<float, float, Vector2> uvOf, float extent)
+    {
+        var verts = new List<Vector3>();
+        var uvs = new List<Vector2>();
+        var tris = new List<int>();
+        int ringCount = 1 + outerTs.Length;
+
+        for (int ring = 0; ring < ringCount; ring++)
+        {
+            for (int i = 0; i < RadialSegments; i++)
+            {
+                float angle = (float)i / RadialSegments * Mathf.PI * 2f;
+                float t = ring == 0 ? tInner(angle) : outerTs[ring - 1];
+                Vector3 v = RingVertex(angle, t);
+                verts.Add(v);
+                uvs.Add(uvOf(v.x, v.z));
+            }
+        }
+        for (int ring = 0; ring < ringCount - 1; ring++)
+        {
+            int startA = ring * RadialSegments;
+            int startB = startA + RadialSegments;
+            for (int i = 0; i < RadialSegments; i++)
+            {
+                int a = startA + i;
+                int b = startA + (i + 1) % RadialSegments;
+                int c = startB + i;
+                int d = startB + (i + 1) % RadialSegments;
+                tris.Add(a); tris.Add(b); tris.Add(c);
+                tris.Add(b); tris.Add(d); tris.Add(c);
+            }
+        }
+        return FinishMesh(verts, uvs, tris, extent);
+    }
+
+    private static Mesh FinishMesh(List<Vector3> verts, List<Vector2> uvs,
+        List<int> tris, float extent)
+    {
         Mesh mesh = new Mesh { name = "IslandTerrain" };
         mesh.SetVertices(verts);
         mesh.SetUVs(0, uvs);
@@ -168,20 +278,7 @@ public class IslandGenerator : MonoBehaviour
         mesh.bounds = new Bounds(
             new Vector3(0f, (PlateauHeight + SeabedHeight) * 0.5f, 0f),
             new Vector3(extent * 2f, 4f, extent * 2f));
-
-        GameObject go = new GameObject("Terrain");
-        go.layer = 0;
-        go.transform.SetParent(transform, false);
-        MeshFilter mf = go.AddComponent<MeshFilter>();
-        mf.sharedMesh = mesh;
-        MeshRenderer mr = go.AddComponent<MeshRenderer>();
-        mr.enabled = true;
-        mr.receiveShadows = true;
-        mr.sharedMaterial = MatUtil.TerrainMaterial(MakeTerrainTexture(extent));
-        go.AddComponent<MeshCollider>().sharedMesh = mesh;
-        Debug.Log("Bor: terrain built, plateauY=" + PlateauHeight +
-                  " waterTopY=" + WaterLevel + " bounds=" + mesh.bounds.size +
-                  " material=" + mr.sharedMaterial.shader.name);
+        return mesh;
     }
 
     /// <summary>
@@ -220,16 +317,16 @@ public class IslandGenerator : MonoBehaviour
 
     private Color GroundColor(float t, float wx, float wz)
     {
-        if (t > 0.92f) return new Color(0.82f, 0.70f, 0.46f); // wet sand at the waterline
-        if (t > 0.84f) return new Color(0.93f, 0.83f, 0.59f); // dry sand beach ring
+        if (t > 0.92f) return new Color(0.72f, 0.62f, 0.44f); // wet sand at the waterline
+        if (t > 0.84f) return new Color(0.85f, 0.76f, 0.56f); // dry sand beach ring
         return MeadowColor(wx, wz);
     }
 
     private Color MeadowColor(float wx, float wz)
     {
         float n = Mathf.PerlinNoise(wx * 0.08f + 10f, wz * 0.08f + 4f);
-        Color light = new Color(0.47f, 0.69f, 0.29f);
-        Color dark = new Color(0.27f, 0.49f, 0.21f);
+        Color light = new Color(0.35f, 0.50f, 0.23f);
+        Color dark = new Color(0.21f, 0.36f, 0.16f);
         return Color.Lerp(dark, light, n);
     }
 
@@ -313,7 +410,7 @@ public class IslandGenerator : MonoBehaviour
         bool useGlbTrees = ModelSlots.Has(ModelSlots.TreeSceneFile) || ModelSlots.Has(ModelSlots.TreesFile);
         for (int i = 0; i < TreeCount; i++)
         {
-            Vector2 p = RandomLandPoint(0.86f);
+            Vector2 p = RandomLandPoint(0.84f);
             if (p.magnitude < 6f) continue; // keep spawn clearing open
             GameObject tree = null;
             if (useGlbTrees)
@@ -333,8 +430,12 @@ public class IslandGenerator : MonoBehaviour
         for (int i = 0; i < 14; i++)
         {
             float angle = Random.Range(0f, Mathf.PI * 2f);
-            float r = IslandRadius * ShorelineFactor(angle) * Random.Range(0.90f, 0.97f);
-            Vector3 pos = new Vector3(Mathf.Cos(angle) * r, TerrainHeightAt(r / (IslandRadius * ShorelineFactor(angle))) - 0.05f, Mathf.Sin(angle) * r);
+            // Palms on dry/wet sand above the waterline (t about
+            // 0.92): t 0.865..0.905 keeps ground height between
+            // about -0.02 and -0.42, clear of WaterLevel -0.70.
+            float t = Random.Range(0.865f, 0.905f);
+            float r = IslandRadius * ShorelineFactor(angle) * t;
+            Vector3 pos = new Vector3(Mathf.Cos(angle) * r, TerrainHeightAt(t) - 0.03f, Mathf.Sin(angle) * r);
             GameObject palm = TreeFactory.CreateTree(TreeSpecies.Palm, Random.Range(0.9f, 1.2f));
             palm.transform.SetParent(transform, false);
             palm.transform.position = pos;
@@ -344,7 +445,7 @@ public class IslandGenerator : MonoBehaviour
 
         for (int i = 0; i < BushCount; i++)
         {
-            Vector2 p = RandomLandPoint(0.88f);
+            Vector2 p = RandomLandPoint(0.84f);
             GameObject bush = TreeFactory.CreateBush();
             bush.transform.SetParent(transform, false);
             bush.transform.position = new Vector3(p.x, GroundHeightAt(p), p.y);
@@ -353,7 +454,7 @@ public class IslandGenerator : MonoBehaviour
 
         for (int i = 0; i < RockCount; i++)
         {
-            Vector2 p = RandomLandPoint(0.95f);
+            Vector2 p = RandomLandPoint(0.89f);
             GameObject glbRock = null;
             if (ModelSlots.Has(ModelSlots.StoneFile))
             {
@@ -386,7 +487,7 @@ public class IslandGenerator : MonoBehaviour
         tuftPrefab.SetActive(false);
         for (int i = 0; i < GrassTuftCount; i++)
         {
-            Vector2 p = RandomLandPoint(0.90f);
+            Vector2 p = RandomLandPoint(0.845f);
             GameObject tuft = Instantiate(tuftPrefab);
             tuft.SetActive(true);
             tuft.transform.SetParent(transform, false);

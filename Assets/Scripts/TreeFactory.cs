@@ -224,7 +224,7 @@ public static class TreeFactory
     public static GameObject CreateGrassTuft()
     {
         GameObject root = new GameObject("GrassTuft");
-        Color grass = Color.Lerp(new Color(0.30f, 0.58f, 0.20f), new Color(0.45f, 0.68f, 0.25f), Random.value);
+        Color grass = Color.Lerp(new Color(0.25f, 0.46f, 0.17f), new Color(0.37f, 0.55f, 0.21f), Random.value);
         for (int i = 0; i < 3; i++)
         {
             GameObject blade = MatUtil.Cone(root, new Vector3((i - 1) * 0.14f, 0f, (i % 2) * 0.12f - 0.06f), 0.09f, Random.Range(0.45f, 0.75f), grass, "Blade", 5);

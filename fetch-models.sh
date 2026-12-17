@@ -39,4 +39,15 @@ for sound in "${SOUNDS[@]}"; do
   echo "$sound.wav installed"
 done
 echo "All 14 sounds are in Assets/Resources/Audio and Assets/Audio."
-echo "Done. Models and sounds are installed; open the project in Unity."
+mkdir -p "Assets/Resources/Textures"
+download_tex() {
+  if [ ! -f "Assets/Resources/Textures/$1" ]; then
+    curl -fL "$2" -o "Assets/Resources/Textures/$1"
+  fi
+}
+download_tex "leafy_grass_diff_1k.jpg" "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/leafy_grass/leafy_grass_diff_1k.jpg"
+download_tex "leafy_grass_nor_gl_1k.png" "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/leafy_grass/leafy_grass_nor_gl_1k.png"
+download_tex "coast_sand_01_diff_1k.jpg" "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/coast_sand_01/coast_sand_01_diff_1k.jpg"
+download_tex "coast_sand_01_nor_gl_1k.png" "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/coast_sand_01/coast_sand_01_nor_gl_1k.png"
+echo "Ground textures are in Assets/Resources/Textures."
+echo "Done. Models, sounds and ground textures are installed; open the project in Unity."

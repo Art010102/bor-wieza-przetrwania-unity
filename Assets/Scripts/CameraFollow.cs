@@ -11,7 +11,7 @@ using UnityEngine;
 public class CameraFollow : MonoBehaviour
 {
     public Transform Target;
-    public float Distance = 12.5f;
+    public float Distance = 11f;
     [Tooltip("Elevation angle in degrees: 90 would be straight down, 54 gives the slight tilt.")]
     public float ElevationDegrees = 54f;
     public float YawFollowSpeed = 2.6f;

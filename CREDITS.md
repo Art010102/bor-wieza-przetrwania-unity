@@ -60,6 +60,19 @@ Not used:
 
 ## Textures
 
+Ground textures are downloaded on first editor open by
+`BorAutoFetch` (not stored in git) into `Assets/Resources/Textures/`:
+
+- Grass: "Leafy Grass" by Charlotte Baglioni, Poly Haven,
+  https://polyhaven.com/a/leafy_grass, CC0 1.0
+  (https://creativecommons.org/publicdomain/zero/1.0/).
+  Files: `leafy_grass_diff_1k.jpg`, `leafy_grass_nor_gl_1k.png`
+  from https://dl.polyhaven.org/file/ph-assets/Textures/
+- Sand: "Coast Sand 01" by Rob Tuytel, Poly Haven,
+  https://polyhaven.com/a/coast_sand_01, CC0 1.0.
+  Files: `coast_sand_01_diff_1k.jpg`, `coast_sand_01_nor_gl_1k.png`
+  from https://dl.polyhaven.org/file/ph-assets/Textures/
+
 - Poly Haven (https://polyhaven.com), CC0.
 - ambientCG (https://ambientcg.com), CC0.
 - Kenney (https://kenney.nl), CC0: nature and prop models used by the

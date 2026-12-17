@@ -29,7 +29,7 @@ public class NeighborIslands : MonoBehaviour
         BuildIsland(new Vector3(300f, 0f, -170f), 36f, "RockyIsland",
             new Color(0.48f, 0.47f, 0.45f), new Color(0.36f, 0.35f, 0.34f), rocky: true);
         BuildIsland(new Vector3(-320f, 0f, -120f), 42f, "MeadowIsland",
-            new Color(0.46f, 0.68f, 0.27f), new Color(0.30f, 0.52f, 0.20f), rocky: false);
+            new Color(0.35f, 0.50f, 0.23f), new Color(0.22f, 0.38f, 0.17f), rocky: false);
         BuildIsland(new Vector3(80f, 0f, 340f), 24f, "SmallIsland",
             new Color(0.88f, 0.78f, 0.55f), new Color(0.55f, 0.62f, 0.30f), rocky: false);
 
@@ -50,8 +50,9 @@ public class NeighborIslands : MonoBehaviour
         var verts = new List<Vector3>();
         var uvs = new List<Vector2>();
         var tris = new List<int>();
+        bool textured = !rocky && GroundTextures.Available;
         verts.Add(center + new Vector3(0f, IslandGenerator.PlateauHeight, 0f));
-        uvs.Add(new Vector2(0.5f, 0.5f));
+        uvs.Add(textured ? Vector2.zero : new Vector2(0.5f, 0.5f));
         for (int ring = 1; ring <= rings; ring++)
         {
             float t = (float)ring / rings;
@@ -63,7 +64,11 @@ public class NeighborIslands : MonoBehaviour
                 float lx = Mathf.Cos(angle) * r;
                 float lz = Mathf.Sin(angle) * r;
                 verts.Add(center + new Vector3(lx, y, lz));
-                uvs.Add(new Vector2(lx / (2f * extent) + 0.5f, lz / (2f * extent) + 0.5f));
+                // Textured islands tile the real grass/sand map in
+                // world space; baked-tint fallback uses planar 0..1.
+                uvs.Add(textured
+                    ? new Vector2(lx / 5f, lz / 5f)
+                    : new Vector2(lx / (2f * extent) + 0.5f, lz / (2f * extent) + 0.5f));
             }
         }
         for (int i = 0; i < radial; i++)
@@ -100,7 +105,16 @@ public class NeighborIslands : MonoBehaviour
         MeshRenderer mr = go.AddComponent<MeshRenderer>();
         mr.enabled = true;
         mr.receiveShadows = true;
-        mr.sharedMaterial = MatUtil.TerrainMaterial(MakeIslandTexture(center, radius, extent, main, accent));
+        if (textured && radius > 30f)
+            mr.sharedMaterial = GroundTextures.GroundMaterial(
+                GroundTextures.GrassDiffuse, GroundTextures.GrassNormal,
+                new Color(0.84f, 0.90f, 0.80f));
+        else if (textured)
+            mr.sharedMaterial = GroundTextures.GroundMaterial(
+                GroundTextures.SandDiffuse, GroundTextures.SandNormal,
+                new Color(1f, 0.97f, 0.90f));
+        else
+            mr.sharedMaterial = MatUtil.TerrainMaterial(MakeIslandTexture(center, radius, extent, main, accent));
 
         // Decoration: rocks on the rocky island, trees on the meadow island.
         if (rocky)

@@ -41,4 +41,16 @@ foreach ($Sound in $Sounds) {
     Write-Host "$Sound.wav installed"
 }
 Write-Host "All 14 sounds are in Assets/Resources/Audio and Assets/Audio."
-Write-Host "Done. Models and sounds are installed; open the project in Unity."
+New-Item -ItemType Directory -Force -Path "Assets/Resources/Textures" | Out-Null
+$Textures = @(
+  @("leafy_grass_diff_1k.jpg", "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/leafy_grass/leafy_grass_diff_1k.jpg"),
+  @("leafy_grass_nor_gl_1k.png", "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/leafy_grass/leafy_grass_nor_gl_1k.png"),
+  @("coast_sand_01_diff_1k.jpg", "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/coast_sand_01/coast_sand_01_diff_1k.jpg"),
+  @("coast_sand_01_nor_gl_1k.png", "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/coast_sand_01/coast_sand_01_nor_gl_1k.png")
+)
+foreach ($Tex in $Textures) {
+    if (Test-Path "Assets/Resources/Textures/$($Tex[0])") { continue }
+    Invoke-WebRequest -Uri $Tex[1] -OutFile "Assets/Resources/Textures/$($Tex[0])"
+}
+Write-Host "Ground textures are in Assets/Resources/Textures."
+Write-Host "Done. Models, sounds and ground textures are installed; open the project in Unity."

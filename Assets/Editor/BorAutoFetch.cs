@@ -8,7 +8,9 @@ using UnityEngine.Networking;
 
 /// <summary>
 /// First-open asset bootstrap. The 9 CC BY model archives and 14 sound
-/// effects live in GitHub Releases (models-v1 / audio-v1), not in git,
+/// effects live in GitHub Releases (models-v1 / audio-v1), and the
+/// CC0 grass/sand ground textures come from the Poly Haven CDN;
+/// none of these binaries live in git,
 /// so a fresh clone from Unity Hub "Add from repository" has empty
 /// model and audio folders. On editor load this checks for missing
 /// slots and downloads/unpacks them automatically, mirroring exactly
@@ -34,10 +36,27 @@ public static class BorAutoFetch
         "eat", "hit", "hurt", "levelup", "place", "splash", "wolf_hit"
     };
 
+    // CC0 ground textures (Poly Haven): grass + sand, diffuse and
+    // OpenGL normal, 1K. Stored under Assets/Resources/Textures so
+    // GroundTextures can Resources.Load them at runtime and in
+    // builds. Normal-map failure is non-fatal (diffuse still works).
+    private static readonly (string File, string Url, bool Optional)[] Textures =
+    {
+        ("leafy_grass_diff_1k.jpg",
+         "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/leafy_grass/leafy_grass_diff_1k.jpg", false),
+        ("leafy_grass_nor_gl_1k.png",
+         "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/leafy_grass/leafy_grass_nor_gl_1k.png", true),
+        ("coast_sand_01_diff_1k.jpg",
+         "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/coast_sand_01/coast_sand_01_diff_1k.jpg", false),
+        ("coast_sand_01_nor_gl_1k.png",
+         "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/coast_sand_01/coast_sand_01_nor_gl_1k.png", true),
+    };
+
     private sealed class Job
     {
         public string Url;
         public string Label;
+        public bool Optional;
         public Action<byte[]> OnDone;
     }
 
@@ -96,7 +115,30 @@ public static class BorAutoFetch
             });
         }
 
-        if (Queue.Count == 0) return;
+        foreach ((string file, string url, bool optional) in Textures)
+        {
+            string texPath = Path.Combine(root, "Assets/Resources/Textures", file);
+            if (File.Exists(texPath)) continue;
+            string capturedFile = file;
+            Queue.Enqueue(new Job
+            {
+                Url = url,
+                Label = "ground texture " + file,
+                Optional = optional,
+                OnDone = bytes =>
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(texPath));
+                    File.WriteAllBytes(texPath, bytes);
+                    Debug.Log("Bor: ground texture " + capturedFile + " installed.");
+                }
+            });
+        }
+
+        if (Queue.Count == 0)
+        {
+            ApplyTextureImportSettings(root);
+            return;
+        }
         _total = Queue.Count;
         _done = 0;
         _failed = 0;
@@ -104,6 +146,33 @@ public static class BorAutoFetch
         Debug.Log("Bor: downloading " + _total +
                   " missing model/sound files from GitHub Releases. This happens once.");
         Next();
+    }
+
+    /// <summary>
+    /// Import settings for downloaded ground textures: diffuse as
+    /// sRGB colour, normal maps as NormalMap (otherwise URP decodes
+    /// them wrong), repeat wrap for world-space tiling, aniso 8.
+    /// </summary>
+    private static void ApplyTextureImportSettings(string root)
+    {
+        foreach ((string file, string _, bool _) in Textures)
+        {
+            string assetPath = "Assets/Resources/Textures/" + file;
+            if (!File.Exists(Path.Combine(root, assetPath))) continue;
+            AssetDatabase.ImportAsset(assetPath, ImportAssetOptions.ForceUpdate);
+            if (AssetImporter.GetAtPath(assetPath) is TextureImporter importer)
+            {
+                bool isNormal = file.Contains("_nor_");
+                importer.textureType = isNormal
+                    ? TextureImporterType.NormalMap
+                    : TextureImporterType.Default;
+                importer.sRGBTexture = !isNormal;
+                importer.wrapMode = TextureWrapMode.Repeat;
+                importer.anisoLevel = 8;
+                importer.maxTextureSize = 1024;
+                importer.SaveAndReimport();
+            }
+        }
     }
 
     private static string ProjectRoot()
@@ -118,9 +187,10 @@ public static class BorAutoFetch
         {
             _running = false;
             EditorUtility.ClearProgressBar();
+            ApplyTextureImportSettings(ProjectRoot());
             AssetDatabase.Refresh();
             if (_failed == 0)
-                Debug.Log("Bor: all models and sounds are installed. " +
+                Debug.Log("Bor: all models, sounds and ground textures are installed. " +
                           "Next: Bor -> Build Main Scene, then Play.");
             else
                 Debug.LogError("Bor: " + _failed + " downloads failed. Check the internet " +
@@ -143,8 +213,14 @@ public static class BorAutoFetch
             {
                 if (request.result != UnityWebRequest.Result.Success)
                 {
-                    _failed++;
-                    Debug.LogError("Bor: download failed for " + job.Label + ": " + request.error);
+                    if (job.Optional)
+                        Debug.LogWarning("Bor: optional download failed for " + job.Label +
+                                         ": " + request.error + " (continuing without it)");
+                    else
+                    {
+                        _failed++;
+                        Debug.LogError("Bor: download failed for " + job.Label + ": " + request.error);
+                    }
                 }
                 else
                 {

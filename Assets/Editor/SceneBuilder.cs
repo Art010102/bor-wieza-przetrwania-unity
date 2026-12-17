@@ -71,16 +71,16 @@ public static class SceneBuilder
         Light sun = lightGo.AddComponent<Light>();
         sun.type = LightType.Directional;
         sun.color = new Color(1f, 0.94f, 0.80f);
-        sun.intensity = 1.6f; // directional: unchanged by the Unity 7 punctual-light 1/PI correction
+        sun.intensity = 1.3f; // directional: unchanged by the Unity 7 punctual-light 1/PI correction
         sun.shadows = LightShadows.Soft;
         sun.shadowStrength = 0.85f;
         lightGo.transform.rotation = Quaternion.Euler(48f, 35f, 0f);
         // Trilight ambient: sky/equator/ground bounce. (ambientLight
         // alone was ignored before because the mode stayed Skybox.)
         RenderSettings.ambientMode = AmbientMode.Trilight;
-        RenderSettings.ambientSkyColor = new Color(0.55f, 0.68f, 0.85f);
-        RenderSettings.ambientEquatorColor = new Color(0.46f, 0.56f, 0.43f);
-        RenderSettings.ambientGroundColor = new Color(0.30f, 0.37f, 0.25f);
+        RenderSettings.ambientSkyColor = new Color(0.50f, 0.60f, 0.75f);
+        RenderSettings.ambientEquatorColor = new Color(0.40f, 0.48f, 0.36f);
+        RenderSettings.ambientGroundColor = new Color(0.26f, 0.32f, 0.22f);
         RenderSettings.fog = true;
         RenderSettings.fogColor = new Color(0.66f, 0.78f, 0.82f);
         RenderSettings.fogMode = FogMode.Linear;

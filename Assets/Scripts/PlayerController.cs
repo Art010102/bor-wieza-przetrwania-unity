@@ -33,13 +33,15 @@ public class PlayerController : MonoBehaviour
     private GameObject _visualRoot;
     private GameObject _legL;
     private GameObject _legR;
+    private GameObject _armL;
+    private HeroAnimator _animator;
     private IslandGenerator _island;
 
     // Hero obstacle collision: movement writes the transform directly
     // (no Rigidbody/CharacterController), so tree trunks are enforced
     // by deterministic circle push-out against their colliders.
     private const float HeroRadius = 0.42f;
-    private static readonly Collider[] ObstacleBuffer = new Collider[32];
+    private static readonly Collider[] ObstacleBuffer = new Collider[64];
 
     public bool IsDead => Hp <= 0;
 
@@ -52,6 +54,16 @@ public class PlayerController : MonoBehaviour
         Hunger = 100f;
         _hungerDrainPerSecond = 100f / 150f;
         BuildVisual();
+        _animator = gameObject.AddComponent<HeroAnimator>();
+        _animator.InitPrimitive(
+            _legL != null ? _legL.transform : null,
+            _legR != null ? _legR.transform : null,
+            _armL != null ? _armL.transform : null, null);
+        // Soft dark disc under the hero so he reads against grass
+        // and sand from the top-down camera.
+        MatUtil.Part(gameObject, PrimitiveType.Cylinder,
+            new Vector3(0f, 0.03f, 0f), new Vector3(1.15f, 0.02f, 1.15f),
+            new Color(0.04f, 0.07f, 0.04f, 0.38f), "HeroGroundRing");
         CapsuleCollider col = gameObject.AddComponent<CapsuleCollider>();
         col.center = new Vector3(0f, 0.95f, 0f);
         col.radius = 0.42f;
@@ -91,7 +103,7 @@ public class PlayerController : MonoBehaviour
         // Red feather on the hood (Robin Hood nod from the web version).
         MatUtil.Part(root, PrimitiveType.Cube, new Vector3(0.14f, 1.92f, -0.08f), new Vector3(0.05f, 0.22f, 0.02f), new Color(0.75f, 0.15f, 0.12f), "Feather");
         // Arms down at the sides.
-        MatUtil.Part(root, PrimitiveType.Capsule, new Vector3(-0.36f, 1.08f, 0f), new Vector3(0.15f, 0.42f, 0.15f), tunic, "ArmL");
+        _armL = MatUtil.Part(root, PrimitiveType.Capsule, new Vector3(-0.36f, 1.08f, 0f), new Vector3(0.15f, 0.42f, 0.15f), tunic, "ArmL");
         GameObject armR = MatUtil.Part(root, PrimitiveType.Capsule, new Vector3(0.36f, 1.08f, 0f), new Vector3(0.15f, 0.42f, 0.15f), tunic, "ArmR");
         MatUtil.Part(root, PrimitiveType.Cube, new Vector3(0f, 0.92f, 0.20f), new Vector3(0.44f, 0.09f, 0.05f), leather, "Belt");
 
@@ -133,6 +145,8 @@ public class PlayerController : MonoBehaviour
         glb.transform.localPosition = Vector3.zero;
         glb.transform.localRotation = Quaternion.identity;
         if (_visualRoot != null) _visualRoot.SetActive(false);
+        // The GLB is rigged but has no embedded clips: pose it in code.
+        if (_animator != null) _animator.InitGlb(glb.transform);
     }
 
     private void Update()
@@ -165,9 +179,14 @@ public class PlayerController : MonoBehaviour
         return Vector2.ClampMagnitude(v, 1f);
     }
 
+    private void ReportSpeed(float speed01)
+    {
+        if (_animator != null) _animator.SetMoveSpeed01(speed01);
+    }
+
     private void Move(Vector2 input)
     {
-        if (input.sqrMagnitude < 0.0001f) return;
+        if (input.sqrMagnitude < 0.0001f) { ReportSpeed(0f); return; }
         // Camera-relative movement: the camera yaw follows the player facing,
         // and CameraFollow exposes it so controls stay intuitive while turning.
         float camYaw = CameraFollow.ActiveYaw;
@@ -177,14 +196,17 @@ public class PlayerController : MonoBehaviour
         if (dir.sqrMagnitude < 0.0001f) return;
         dir.Normalize();
 
+        Vector3 before = transform.position;
         Vector3 next = transform.position + dir * MoveSpeed * Time.deltaTime;
         next.y = 0f;
         // Do not walk into deep water; neighbour islands count as land too.
         bool onLand = _island != null && _island.IsLand(next, -2.5f);
         if (!onLand && GameManager.Instance != null && GameManager.Instance.Neighbors != null)
             onLand = GameManager.Instance.Neighbors.IsLandAt(next, -2.5f);
-        if (!onLand) return;
+        if (!onLand) { ReportSpeed(0f); return; }
         transform.position = ResolveObstacleCollision(next);
+        ReportSpeed(Vector3.Distance(before, transform.position) /
+                    Mathf.Max(0.0001f, MoveSpeed * Time.deltaTime));
 
         Quaternion target = Quaternion.LookRotation(dir, Vector3.up);
         transform.rotation = Quaternion.Slerp(transform.rotation, target, TurnSpeed * Time.deltaTime);
@@ -259,6 +281,7 @@ public class PlayerController : MonoBehaviour
     {
         if (_swinging || IsDead) return;
         _axeTimer = AxeCooldown;
+        if (_animator != null) _animator.TriggerChop();
         StartCoroutine(SwingRoutine());
 
         Vector3 center = transform.position + transform.forward * 1.5f + Vector3.up * 0.8f;
