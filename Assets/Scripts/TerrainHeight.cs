@@ -106,7 +106,21 @@ public static class TerrainHeight
 
         float bumps = 0f;
         for (int i = 0; i < Peaks.GetLength(0); i++)
-            bumps += Bump(x, z, Peaks[i, 0], Peaks[i, 1], Peaks[i, 2], Peaks[i, 3]);
+        {
+            float dome = Bump(x, z, Peaks[i, 0], Peaks[i, 1], Peaks[i, 2], Peaks[i, 3]);
+            if (dome <= 0f) continue;
+            // Ridge noise breaks the perfect cone/dome silhouette:
+            // angular modulation plus a ridged-noise crest detail,
+            // scaled by dome height so feet stay smooth.
+            float shape = dome / Peaks[i, 2];
+            float ang = Mathf.Atan2(z - Peaks[i, 1], x - Peaks[i, 0]);
+            float spur = 0.84f + 0.32f * Mathf.PerlinNoise(
+                Mathf.Cos(ang) * 1.7f + i * 13.1f, Mathf.Sin(ang) * 1.7f + i * 7.7f);
+            float ridgeNoise = 1f - Mathf.Abs(
+                Mathf.PerlinNoise(x * 0.045f + i * 29f, z * 0.045f + i * 17f) * 2f - 1f);
+            bumps += dome * spur
+                   + Peaks[i, 2] * 0.14f * ridgeNoise * ridgeNoise * shape * shape;
+        }
         for (int i = 0; i < Hills.GetLength(0); i++)
             bumps += Bump(x, z, Hills[i, 0], Hills[i, 1], Hills[i, 2], Hills[i, 3]);
 

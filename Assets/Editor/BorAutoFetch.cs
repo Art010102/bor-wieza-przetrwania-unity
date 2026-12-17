@@ -36,7 +36,8 @@ public static class BorAutoFetch
         "eat", "hit", "hurt", "levelup", "place", "splash", "wolf_hit"
     };
 
-    // CC0 ground textures (Poly Haven): grass + sand, diffuse and
+    // CC0 ground textures (Poly Haven): grass, sand, cliff rock,
+    // dirt and scree, diffuse and
     // OpenGL normal, 1K. Stored under Assets/Resources/Textures so
     // GroundTextures can Resources.Load them at runtime and in
     // builds. Normal-map failure is non-fatal (diffuse still works).
@@ -50,6 +51,16 @@ public static class BorAutoFetch
          "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/coast_sand_01/coast_sand_01_diff_1k.jpg", false),
         ("coast_sand_01_nor_gl_1k.png",
          "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/coast_sand_01/coast_sand_01_nor_gl_1k.png", true),
+        // Rock/cliff + dirt + scree for slope-blended terrain bake
+        // and textured procedural rocks (URLs HEAD-verified 2026-12-17).
+        ("cliff_side_diff_1k.jpg",
+         "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/cliff_side/cliff_side_diff_1k.jpg", false),
+        ("cliff_side_nor_gl_1k.png",
+         "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/cliff_side/cliff_side_nor_gl_1k.png", true),
+        ("brown_mud_02_diff_1k.jpg",
+         "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_mud_02/brown_mud_02_diff_1k.jpg", false),
+        ("rocks_ground_06_diff_1k.jpg",
+         "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rocks_ground_06/rocks_ground_06_diff_1k.jpg", false),
     };
 
     private sealed class Job
@@ -187,6 +198,9 @@ public static class BorAutoFetch
                 importer.wrapMode = TextureWrapMode.Repeat;
                 importer.anisoLevel = 8;
                 importer.maxTextureSize = 1024;
+                // Readable: IslandGenerator samples diffuse maps on
+                // the CPU to bake the slope-blended terrain texture.
+                importer.isReadable = true;
                 importer.SaveAndReimport();
             }
         }

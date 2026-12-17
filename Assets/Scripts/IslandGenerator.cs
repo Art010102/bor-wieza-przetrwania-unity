@@ -88,7 +88,7 @@ public class IslandGenerator : MonoBehaviour
     /// </summary>
     // Build stamp logged every Play so a screenshot proves which
     // code actually ran in the editor (stale-code rounds cost days).
-    public const string BuildStamp = "2026-12-17 genshin-ui v5";
+    public const string BuildStamp = "2026-12-17 terrain-textures v6";
 
     public void BuildWorld()
     {
@@ -130,10 +130,52 @@ public class IslandGenerator : MonoBehaviour
             return;
         }
 
-        // Real CC0 textures: grass disc inland, sand ring on the
-        // beach, partitioned at the wobbled BeachEdgeT boundary.
-        // World-space tiling UVs keep detail crisp at gameplay
-        // camera distance (grass tile 3.5 m, sand tile 6 m).
+        // Slope/height blended bake (competitor approach: Genshin
+        // mixes up to 8 terrain layers with tint variation, Valheim
+        // blends grass/dirt/rock by slope; a single tiled grass disc
+        // with a hard sand seam reads as a field, not a landscape).
+        // One 2048 bake over the island blends grass, dirt, scree,
+        // cliff rock and sand by height, slope and noise breakup;
+        // a neutral detail map in URP Lit restores close-up grain
+        // that a single bake over 220 m cannot carry, and the 5500
+        // grass tufts cover the meadow. Falls back to the split
+        // grass/sand discs if source textures are not CPU-readable.
+        if (GroundTextures.BlendAvailable)
+        {
+            try
+            {
+                Texture2D baked = BakeBlendedTerrain(extent);
+                Mesh disc = BuildDiscMesh(
+                    angle => 1f, RingSegments,
+                    (x, z) => new Vector2(x / (2f * extent) + 0.5f,
+                                          z / (2f * extent) + 0.5f),
+                    extent);
+                Material mat = MatUtil.TerrainMaterial(baked);
+                Texture2D detail = MakeDetailNoiseTexture();
+                mat.SetTexture("_DetailAlbedoMap", detail);
+                mat.SetTextureScale("_DetailAlbedoMap", new Vector2(90f, 90f));
+                mat.EnableKeyword("_DETAIL_MULX2");
+                if (GroundTextures.RockNormal != null)
+                {
+                    mat.SetTexture("_DetailNormalMap", GroundTextures.RockNormal);
+                    mat.SetTextureScale("_DetailNormalMap", new Vector2(90f, 90f));
+                    mat.SetFloat("_DetailNormalMapScale", 0.35f);
+                }
+                AddTerrainObject("Terrain", disc, mat);
+                Debug.Log("Bor: terrain built with slope-blended bake " +
+                          "(grass/dirt/scree/rock/sand, 2048, detail grain), plateauY=" +
+                          PlateauHeight + " waterTopY=" + WaterLevel);
+                return;
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogWarning("Bor: terrain bake failed (" + e.Message +
+                                 "), using split grass/sand discs.");
+            }
+        }
+
+        // Fallback: grass disc inland, sand ring on the beach,
+        // partitioned at the wobbled BeachEdgeT boundary.
         Mesh grass = BuildDiscMesh(
             BeachEdgeT, RingSegments,
             (x, z) => new Vector2(x / 3.5f, z / 3.5f), extent);
@@ -152,6 +194,147 @@ public class IslandGenerator : MonoBehaviour
 
         Debug.Log("Bor: terrain built with CC0 grass/sand textures (grass tile 3.5m, sand tile 6m), plateauY=" +
                   PlateauHeight + " waterTopY=" + WaterLevel);
+    }
+
+    private static float Smooth01(float edge0, float edge1, float x)
+    {
+        float v = Mathf.Clamp01((x - edge0) / (edge1 - edge0));
+        return v * v * (3f - 2f * v);
+    }
+
+    /// <summary>
+    /// Bakes the whole island albedo at 2048: each texel blends the
+    /// CC0 source textures (sampled at world tiling scales) by
+    /// height, slope and multi-scale noise, so cliffs turn to rock,
+    /// mid slopes to dirt/scree, meadow keeps grass with worn dirt
+    /// patches, and the beach fades grass to dry then wet sand.
+    /// Height/slope come from a precomputed grid for speed.
+    /// </summary>
+    private Texture2D BakeBlendedTerrain(float extent)
+    {
+        const int size = 2048;
+        const int grid = 512;
+        var heights = new float[(grid + 1) * (grid + 1)];
+        for (int gy = 0; gy <= grid; gy++)
+        for (int gx = 0; gx <= grid; gx++)
+        {
+            float wx = (gx / (float)grid - 0.5f) * 2f * extent;
+            float wz = (gy / (float)grid - 0.5f) * 2f * extent;
+            heights[gy * (grid + 1) + gx] = TerrainHeight.GroundHeight(wx, wz);
+        }
+        float HeightAt(float wx, float wz)
+        {
+            float fx = Mathf.Clamp01(wx / (2f * extent) + 0.5f) * grid;
+            float fz = Mathf.Clamp01(wz / (2f * extent) + 0.5f) * grid;
+            int ix = Mathf.Min((int)fx, grid - 1);
+            int iz = Mathf.Min((int)fz, grid - 1);
+            float tx = fx - ix, tz = fz - iz;
+            float h00 = heights[iz * (grid + 1) + ix];
+            float h10 = heights[iz * (grid + 1) + ix + 1];
+            float h01 = heights[(iz + 1) * (grid + 1) + ix];
+            float h11 = heights[(iz + 1) * (grid + 1) + ix + 1];
+            return Mathf.Lerp(Mathf.Lerp(h00, h10, tx), Mathf.Lerp(h01, h11, tx), tz);
+        }
+
+        Texture2D grassTex = GroundTextures.GrassDiffuse;
+        Texture2D sandTex = GroundTextures.SandDiffuse;
+        Texture2D rockTex = GroundTextures.RockDiffuse;
+        Texture2D dirtTex = GroundTextures.DirtDiffuse;
+        Texture2D screeTex = GroundTextures.ScreeDiffuse;
+        Color grassTint = new Color(0.72f, 0.80f, 0.64f);
+        Color sandTint = new Color(1f, 0.97f, 0.90f);
+        Color rockTint = new Color(0.92f, 0.90f, 0.88f);
+        Color dirtTint = new Color(0.85f, 0.78f, 0.70f);
+        Color screeTint = new Color(0.95f, 0.93f, 0.90f);
+
+        var tex = new Texture2D(size, size, TextureFormat.RGBA32, true)
+        {
+            wrapMode = TextureWrapMode.Clamp,
+            filterMode = FilterMode.Trilinear,
+            anisoLevel = 8,
+            name = "IslandBlendedTerrain"
+        };
+        var px = new Color32[size * size];
+        float cell = 2f * extent / grid;
+        for (int y = 0; y < size; y++)
+        {
+            float wz = (y / (float)(size - 1) - 0.5f) * 2f * extent;
+            for (int x = 0; x < size; x++)
+            {
+                float wx = (x / (float)(size - 1) - 0.5f) * 2f * extent;
+                float h = HeightAt(wx, wz);
+                float slope = Mathf.Sqrt(
+                    Mathf.Pow(HeightAt(wx + cell, wz) - HeightAt(wx - cell, wz), 2f) +
+                    Mathf.Pow(HeightAt(wx, wz + cell) - HeightAt(wx, wz - cell), 2f))
+                    / (2f * cell);
+                float t = TerrainHeight.NormalizedT(wx, wz);
+                float angle = Mathf.Atan2(wz, wx);
+                float breakup = Mathf.PerlinNoise(wx * 0.06f + 51f, wz * 0.06f + 23f);
+                float fine = Mathf.PerlinNoise(wx * 0.22f + 9f, wz * 0.22f + 77f);
+                float macro = Mathf.PerlinNoise(wx * 0.016f + 31f, wz * 0.016f + 7f);
+
+                float sandW = Smooth01(BeachEdgeT(angle) - 0.035f,
+                                       BeachEdgeT(angle) + 0.025f,
+                                       t + (breakup - 0.5f) * 0.03f);
+                float rockW = Mathf.Clamp01(
+                    Smooth01(0.34f, 0.72f, slope + (fine - 0.5f) * 0.22f) +
+                    Smooth01(3.4f, 5.2f, h + (breakup - 0.5f) * 1.2f) * 0.85f);
+                float screeW = Smooth01(0.20f, 0.42f, slope) *
+                               (1f - Smooth01(3.2f, 4.6f, h)) *
+                               Smooth01(0.9f, 1.8f, h) * 0.9f;
+                float dirtW = Mathf.Clamp01(
+                    Smooth01(0.14f, 0.34f, slope) * 0.55f +
+                    Smooth01(0.60f, 0.74f, macro) * 0.55f +
+                    Smooth01(0.66f, 0.80f, breakup) * 0.35f);
+                float grassW = 1f;
+
+                rockW *= 1f - sandW;
+                screeW *= (1f - sandW) * (1f - rockW);
+                dirtW *= (1f - sandW) * (1f - rockW) * (1f - screeW);
+                grassW *= (1f - sandW) * (1f - rockW) * (1f - screeW) * (1f - dirtW);
+                float sum = grassW + dirtW + screeW + rockW + sandW + 0.0001f;
+
+                Color c =
+                    grassTex.GetPixelBilinear((wx + 400f) / 3.5f, (wz + 400f) / 3.5f) * grassTint * (grassW / sum) +
+                    dirtTex.GetPixelBilinear((wx + 400f) / 3f, (wz + 400f) / 3f) * dirtTint * (dirtW / sum) +
+                    screeTex.GetPixelBilinear((wx + 400f) / 3f, (wz + 400f) / 3f) * screeTint * (screeW / sum) +
+                    rockTex.GetPixelBilinear((wx + 400f) / 4f, (wz + 400f) / 4f) * rockTint * (rockW / sum) +
+                    sandTex.GetPixelBilinear((wx + 400f) / 6f, (wz + 400f) / 6f) * sandTint * (sandW / sum);
+                // Macro tint variation like Genshin terrain tint
+                // functions: meadow shifts hue in broad patches.
+                c *= 0.92f + macro * 0.16f;
+                // Wet sand darkening below the waterline approach.
+                if (h < -0.15f) c *= Mathf.Lerp(1f, 0.72f, Mathf.Clamp01((-0.15f - h) / 0.6f));
+                px[y * size + x] = c;
+            }
+        }
+        tex.SetPixels32(px);
+        tex.Apply();
+        return tex;
+    }
+
+    /// <summary>Neutral grain detail map (multiplied x2 by URP).</summary>
+    private static Texture2D MakeDetailNoiseTexture()
+    {
+        const int size = 256;
+        var tex = new Texture2D(size, size, TextureFormat.RGBA32, true)
+        {
+            wrapMode = TextureWrapMode.Repeat,
+            filterMode = FilterMode.Trilinear,
+            name = "TerrainDetailNoise"
+        };
+        var px = new Color32[size * size];
+        for (int y = 0; y < size; y++)
+        for (int x = 0; x < size; x++)
+        {
+            float n = Mathf.PerlinNoise(x * 0.09f, y * 0.09f) * 0.6f
+                    + Mathf.PerlinNoise(x * 0.28f + 40f, y * 0.28f + 40f) * 0.4f;
+            byte v = (byte)Mathf.Lerp(104f, 152f, n);
+            px[y * size + x] = new Color32(v, v, v, 255);
+        }
+        tex.SetPixels32(px);
+        tex.Apply();
+        return tex;
     }
 
     private void AddTerrainObject(string name, Mesh mesh, Material material)
@@ -482,10 +665,14 @@ public class IslandGenerator : MonoBehaviour
             }
             if (glbRock == null)
             {
-                GameObject rock = MatUtil.Part(gameObject, PrimitiveType.Sphere,
-                    new Vector3(p.x, GroundHeightAt(p) - 0.25f, p.y), new Vector3(Random.Range(0.8f, 1.6f), Random.Range(0.6f, 1.0f), Random.Range(0.8f, 1.6f)),
-                    new Color(0.45f, 0.45f, 0.47f), "Rock");
-                rock.name = "Rock";
+                float rs = Random.Range(1.1f, 2.0f);
+                GameObject rock = MatUtil.Rock(gameObject,
+                    new Vector3(p.x, GroundHeightAt(p) + rs * 0.18f, p.y),
+                    new Vector3(rs, rs * Random.Range(0.65f, 0.9f), rs * Random.Range(0.85f, 1.15f)),
+                    Color.Lerp(new Color(0.82f, 0.80f, 0.78f), new Color(1.05f, 1.0f, 0.94f), Random.value),
+                    "Rock", Random.Range(0, 6));
+                rock.transform.rotation = Quaternion.Euler(
+                    Random.Range(-12f, 12f), Random.Range(0f, 360f), Random.Range(-12f, 12f));
                 SphereCollider rockCol = rock.AddComponent<SphereCollider>();
                 rockCol.radius = 0.5f; // scaled by the rock transform
             }
@@ -515,15 +702,18 @@ public class IslandGenerator : MonoBehaviour
     }
 
     /// <summary>
-    /// Decorative rock clusters on mountain slopes and summits, so
-    /// the peaks read as rock over the grass texture. Gray squashed
-    /// spheres embedded in the slope, named Rock so hero collision
-    /// treats them like harvestable rocks.
+    /// Decorative rock clusters on mountain slopes and summits:
+    /// textured faceted outcrops partially buried in the slope plus
+    /// scree/talus rings of small rocks at mountain feet, the way
+    /// competitor games dress cliffs (rock meshes blended into
+    /// terrain, vegetation exclusion on steep ground). Named Rock
+    /// so hero collision treats them like harvestable rocks.
     /// </summary>
     private void BuildRockOutcrops()
     {
-        Color rockA = new Color(0.44f, 0.43f, 0.42f);
-        Color rockB = new Color(0.34f, 0.33f, 0.33f);
+        Color rockA = new Color(0.88f, 0.86f, 0.84f);
+        Color rockB = new Color(0.68f, 0.66f, 0.64f);
+        Color rockC = new Color(1.04f, 0.99f, 0.92f);
         int placed = 0;
 
         void Cluster(Vector2 p, float scale)
@@ -532,11 +722,13 @@ public class IslandGenerator : MonoBehaviour
             for (int k = 0; k < count; k++)
             {
                 Vector2 q = p + Random.insideUnitCircle * 1.1f * scale;
-                float s = Random.Range(0.9f, 2.1f) * scale;
-                GameObject rock = MatUtil.Part(gameObject, PrimitiveType.Sphere,
-                    new Vector3(q.x, GroundHeightAt(q) - s * 0.32f, q.y),
-                    new Vector3(s, s * Random.Range(0.55f, 0.8f), s * Random.Range(0.8f, 1.1f)),
-                    Random.value < 0.5f ? rockA : rockB, "Rock");
+                float s = Random.Range(1.2f, 2.8f) * scale;
+                Color tint = Random.value < 0.4f ? rockA
+                           : Random.value < 0.7f ? rockB : rockC;
+                GameObject rock = MatUtil.Rock(gameObject,
+                    new Vector3(q.x, GroundHeightAt(q) + s * 0.10f, q.y),
+                    new Vector3(s, s * Random.Range(0.6f, 0.95f), s * Random.Range(0.8f, 1.2f)),
+                    tint, "Rock", Random.Range(0, 6));
                 rock.transform.rotation = Quaternion.Euler(
                     Random.Range(-14f, 14f), Random.Range(0f, 360f), Random.Range(-14f, 14f));
                 SphereCollider col = rock.AddComponent<SphereCollider>();
@@ -556,6 +748,28 @@ public class IslandGenerator : MonoBehaviour
                 float d = Random.Range(3f, 9f);
                 Cluster(new Vector2(peak.x + Mathf.Cos(a) * d,
                                     peak.z + Mathf.Sin(a) * d), 1.1f);
+            }
+        }
+
+        // Scree/talus: small fallen rocks ringing each mountain foot.
+        for (int i = 0; i < TerrainHeight.PeakCount; i++)
+        {
+            Vector3 peak = TerrainHeight.PeakAt(i);
+            for (int k = 0; k < 42; k++)
+            {
+                float a = Random.Range(0f, Mathf.PI * 2f);
+                float d = Random.Range(11f, 19f);
+                Vector2 q = new Vector2(peak.x + Mathf.Cos(a) * d,
+                                        peak.z + Mathf.Sin(a) * d);
+                if (TerrainHeight.NormalizedT(q.x, q.y) > 0.86f) continue;
+                float s = Random.Range(0.35f, 1.0f);
+                GameObject rock = MatUtil.Rock(gameObject,
+                    new Vector3(q.x, GroundHeightAt(q) + s * 0.12f, q.y),
+                    new Vector3(s, s * Random.Range(0.55f, 0.85f), s),
+                    Random.value < 0.5f ? rockA : rockB, "Rock", Random.Range(0, 6));
+                rock.transform.rotation = Quaternion.Euler(
+                    Random.Range(-20f, 20f), Random.Range(0f, 360f), Random.Range(-20f, 20f));
+                placed++;
             }
         }
 
@@ -598,6 +812,7 @@ public class IslandGenerator : MonoBehaviour
             Vector2 p = RandomLandPoint(0.845f);
             float gy = GroundHeightAt(p);
             if (gy > 3.6f) continue; // bare rock on the peaks
+            if (TerrainHeight.Slope(p.x, p.y) > 0.45f) continue; // no grass on cliffs
             int bucket = Random.Range(0, shades.Length);
             for (int blade = 0; blade < 3; blade++)
             {

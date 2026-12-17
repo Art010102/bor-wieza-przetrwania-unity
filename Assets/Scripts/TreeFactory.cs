@@ -73,6 +73,106 @@ public static class MatUtil
         return go;
     }
 
+
+    // Displaced-icosahedron rock meshes, flat shaded, cached variants.
+    // Competitor rocks (Genshin/Valheim) are faceted outcrops with a
+    // real rock texture, never smooth spheres; displacement by
+    // directional noise breaks the ball silhouette, flat shading
+    // gives chiseled faces, spherical UVs carry the cliff texture.
+    private static readonly Mesh[] RockVariants = new Mesh[6];
+
+    public static Mesh RockMesh(int variant)
+    {
+        variant = ((variant % RockVariants.Length) + RockVariants.Length) % RockVariants.Length;
+        if (RockVariants[variant] != null) return RockVariants[variant];
+
+        // Icosahedron base, subdivided once (80 faces).
+        float t = (1f + Mathf.Sqrt(5f)) / 2f;
+        var baseVerts = new List<Vector3>();
+        foreach (float a in new[] { -1f, 1f })
+        foreach (float b in new[] { -1f, 1f })
+        {
+            baseVerts.Add(new Vector3(a, b * t, 0f).normalized);
+            baseVerts.Add(new Vector3(0f, a, b * t).normalized);
+            baseVerts.Add(new Vector3(b * t, 0f, a).normalized);
+        }
+        var faces = new List<int[]>();
+        for (int i = 0; i < baseVerts.Count; i++)
+        for (int j = i + 1; j < baseVerts.Count; j++)
+        for (int k = j + 1; k < baseVerts.Count; k++)
+        {
+            // Icosahedron faces: triples at edge distance from each other.
+            float d = Vector3.Distance(baseVerts[0], baseVerts[1]);
+            if (Mathf.Abs(Vector3.Distance(baseVerts[i], baseVerts[j]) - d) > 0.01f) continue;
+            if (Mathf.Abs(Vector3.Distance(baseVerts[j], baseVerts[k]) - d) > 0.01f) continue;
+            if (Mathf.Abs(Vector3.Distance(baseVerts[i], baseVerts[k]) - d) > 0.01f) continue;
+            Vector3 n = Vector3.Cross(baseVerts[j] - baseVerts[i],
+                                      baseVerts[k] - baseVerts[i]);
+            if (Vector3.Dot(n, baseVerts[i] + baseVerts[j] + baseVerts[k]) < 0f)
+                faces.Add(new[] { i, k, j });
+            else
+                faces.Add(new[] { i, j, k });
+        }
+
+        float seed = variant * 37.7f + 11.3f;
+        Vector3 Displace(Vector3 dir)
+        {
+            float n = Mathf.PerlinNoise(dir.x * 1.6f + seed, dir.y * 1.6f + dir.z * 1.3f + seed);
+            float n2 = Mathf.PerlinNoise(dir.z * 3.1f + seed * 2f, dir.x * 3.1f + seed);
+            float r = 0.5f * (0.78f + n * 0.38f + n2 * 0.16f);
+            return dir * r;
+        }
+
+        var verts = new List<Vector3>();
+        var uvs = new List<Vector2>();
+        var tris = new List<int>();
+        void AddFace(Vector3 a, Vector3 b, Vector3 c)
+        {
+            int start = verts.Count;
+            foreach (Vector3 dir in new[] { a, b, c })
+            {
+                verts.Add(Displace(dir));
+                uvs.Add(new Vector2(
+                    Mathf.Atan2(dir.z, dir.x) / (Mathf.PI * 2f) + 0.5f,
+                    Mathf.Asin(Mathf.Clamp(dir.y, -1f, 1f)) / Mathf.PI + 0.5f));
+            }
+            tris.Add(start); tris.Add(start + 1); tris.Add(start + 2);
+        }
+        foreach (int[] f in faces)
+        {
+            Vector3 a = baseVerts[f[0]], b = baseVerts[f[1]], c = baseVerts[f[2]];
+            Vector3 ab = (a + b).normalized, bc = (b + c).normalized, ca = (c + a).normalized;
+            AddFace(a, ab, ca);
+            AddFace(ab, b, bc);
+            AddFace(ca, bc, c);
+            AddFace(ab, bc, ca);
+        }
+
+        Mesh mesh = new Mesh { name = "RockVariant" + variant };
+        mesh.SetVertices(verts);
+        mesh.SetUVs(0, uvs);
+        mesh.SetTriangles(tris, 0);
+        mesh.RecalculateNormals(); // duplicated verts: flat facets
+        mesh.RecalculateBounds();
+        RockVariants[variant] = mesh;
+        return mesh;
+    }
+
+    /// <summary>One textured faceted rock. Scale is full size in metres.</summary>
+    public static GameObject Rock(GameObject parent, Vector3 pos, Vector3 scale,
+        Color tint, string name, int variant)
+    {
+        GameObject go = new GameObject(name);
+        go.transform.SetParent(parent.transform, false);
+        go.transform.localPosition = pos;
+        go.transform.localScale = scale;
+        go.AddComponent<MeshFilter>().sharedMesh = RockMesh(variant);
+        MeshRenderer r = go.AddComponent<MeshRenderer>();
+        r.sharedMaterial = GroundTextures.RockMaterial(tint);
+        r.receiveShadows = true;
+        return go;
+    }
+
     /// <summary>Procedural cone mesh (Unity has no cone primitive).</summary>
     public static GameObject Cone(GameObject parent, Vector3 pos, float radius, float height, Color color, string name, int segments = 10)
     {

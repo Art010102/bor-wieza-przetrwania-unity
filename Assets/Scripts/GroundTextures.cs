@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
@@ -9,6 +10,8 @@ using UnityEngine;
 ///
 /// Grass: "Leafy Grass" by Charlotte Baglioni, Poly Haven, CC0.
 /// Sand:  "Coast Sand 01" by Rob Tuytel, Poly Haven, CC0.
+/// Rock:  "Cliff Side", Poly Haven, CC0. Dirt: "Brown Mud 02",
+/// Poly Haven, CC0. Scree: "Rocks Ground 06", Poly Haven, CC0.
 /// Source pages and licence: see CREDITS.md.
 /// </summary>
 public static class GroundTextures
@@ -18,11 +21,31 @@ public static class GroundTextures
     private static Texture2D _grassNormal;
     private static Texture2D _sandDiffuse;
     private static Texture2D _sandNormal;
+    private static Texture2D _rockDiffuse;
+    private static Texture2D _rockNormal;
+    private static Texture2D _dirtDiffuse;
+    private static Texture2D _screeDiffuse;
 
     public static Texture2D GrassDiffuse { get { Load(); return _grassDiffuse; } }
     public static Texture2D GrassNormal { get { Load(); return _grassNormal; } }
     public static Texture2D SandDiffuse { get { Load(); return _sandDiffuse; } }
     public static Texture2D SandNormal { get { Load(); return _sandNormal; } }
+    public static Texture2D RockDiffuse { get { Load(); return _rockDiffuse; } }
+    public static Texture2D RockNormal { get { Load(); return _rockNormal; } }
+    public static Texture2D DirtDiffuse { get { Load(); return _dirtDiffuse; } }
+    public static Texture2D ScreeDiffuse { get { Load(); return _screeDiffuse; } }
+
+    /// <summary>True when the full slope-blend set is present.</summary>
+    public static bool BlendAvailable
+    {
+        get
+        {
+            Load();
+            return _grassDiffuse != null && _sandDiffuse != null &&
+                   _rockDiffuse != null && _dirtDiffuse != null &&
+                   _screeDiffuse != null;
+        }
+    }
 
     /// <summary>True when both diffuse maps are present.</summary>
     public static bool Available
@@ -39,7 +62,12 @@ public static class GroundTextures
         _grassNormal = Resources.Load<Texture2D>("Textures/leafy_grass_nor_gl_1k");
         _sandDiffuse = Resources.Load<Texture2D>("Textures/coast_sand_01_diff_1k");
         _sandNormal = Resources.Load<Texture2D>("Textures/coast_sand_01_nor_gl_1k");
-        foreach (Texture2D tex in new[] { _grassDiffuse, _grassNormal, _sandDiffuse, _sandNormal })
+        _rockDiffuse = Resources.Load<Texture2D>("Textures/cliff_side_diff_1k");
+        _rockNormal = Resources.Load<Texture2D>("Textures/cliff_side_nor_gl_1k");
+        _dirtDiffuse = Resources.Load<Texture2D>("Textures/brown_mud_02_diff_1k");
+        _screeDiffuse = Resources.Load<Texture2D>("Textures/rocks_ground_06_diff_1k");
+        foreach (Texture2D tex in new[] { _grassDiffuse, _grassNormal, _sandDiffuse, _sandNormal,
+                                          _rockDiffuse, _rockNormal, _dirtDiffuse, _screeDiffuse })
         {
             if (tex == null) continue;
             tex.wrapMode = TextureWrapMode.Repeat;
@@ -47,7 +75,7 @@ public static class GroundTextures
         }
         // Cache success only: if BorAutoFetch delivers the files
         // after a first failed load, the next Play must see them.
-        _loaded = _grassDiffuse != null && _sandDiffuse != null;
+        _loaded = _grassDiffuse != null && _sandDiffuse != null && _rockDiffuse != null;
         if (!_loggedState || _loaded)
         {
             _loggedState = true;
@@ -85,6 +113,26 @@ public static class GroundTextures
         mat.SetFloat("_Smoothness", 0.04f);
         mat.SetFloat("_Metallic", 0f);
         mat.SetFloat("_Cull", 0f); // Cull Off
+        return mat;
+    }
+
+    private static readonly Dictionary<Color, Material> RockCache =
+        new Dictionary<Color, Material>();
+
+    /// <summary>
+    /// Textured rock material (cliff diffuse + normal) with a per-rock
+    /// tint variant. Falls back to flat tinted URP Lit until the rock
+    /// texture download lands; cache key includes texture presence so
+    /// a late download is picked up on the next Play.
+    /// </summary>
+    public static Material RockMaterial(Color tint)
+    {
+        Load();
+        Color key = _rockDiffuse != null ? tint : tint * 0.999f;
+        if (RockCache.TryGetValue(key, out Material mat)) return mat;
+        mat = GroundMaterial(_rockDiffuse, _rockNormal, tint);
+        mat.SetFloat("_Smoothness", 0.08f);
+        RockCache[key] = mat;
         return mat;
     }
 }
