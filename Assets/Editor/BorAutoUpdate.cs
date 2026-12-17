@@ -39,7 +39,12 @@ public static class BorAutoUpdate
     public static void Pull()
     {
         if (_running) return;
-        if (EditorApplication.isPlayingOrWillChangePlaymode) return;
+        if (EditorApplication.isPlayingOrWillChangePlaymode)
+        {
+            Debug.LogWarning("Bor: update skipped while Play mode is active. " +
+                             "Stop Play, then Bor -> Update From GitHub.");
+            return;
+        }
 
         string root = Directory.GetParent(Application.dataPath).FullName;
         if (!Directory.Exists(Path.Combine(root, ".git")) &&
@@ -76,19 +81,23 @@ public static class BorAutoUpdate
                             PendingLogs.Enqueue("Bor: project already up to date with GitHub.");
                         else
                             PendingLogs.Enqueue("Bor: project updated from GitHub. " +
-                                                "If scripts changed, Unity recompiles automatically.");
+                                                "Wait for Unity to finish compiling, then run " +
+                                                "Bor -> Build Main Scene before Play.");
                     }
                     else
                     {
-                        PendingLogs.Enqueue("Bor: git pull failed (exit " + process.ExitCode +
-                                            "). " + FirstLine(output));
+                        // Loud failure: a silent no-update once cost a full
+                        // debugging round. Full git output goes to the
+                        // Console as an error and into a dialog.
+                        PendingLogs.Enqueue("Bor: UPDATE FAILED (exit " + process.ExitCode +
+                                            "). The project was NOT updated. git said: " + output);
                     }
                 }
             }
             catch (Exception e)
             {
-                PendingLogs.Enqueue("Bor: auto-update could not run git: " + e.Message +
-                                    ". Is Git installed?");
+                PendingLogs.Enqueue("Bor: UPDATE FAILED, could not run git: " + e.Message +
+                                    ". Is Git installed and on PATH? The project was NOT updated.");
             }
             finally
             {
@@ -109,8 +118,18 @@ public static class BorAutoUpdate
         string message;
         while (PendingLogs.TryDequeue(out message))
         {
-            if (message.IndexOf("failed", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                message.IndexOf("could not", StringComparison.OrdinalIgnoreCase) >= 0)
+            if (message.IndexOf("UPDATE FAILED", StringComparison.Ordinal) >= 0)
+            {
+                Debug.LogError(message);
+                if (!EditorApplication.isPlayingOrWillChangePlaymode)
+                    EditorUtility.DisplayDialog("Bor: update failed",
+                        "The project was NOT updated from GitHub.\n\n" + message +
+                        "\n\nClose Unity, reopen the project from Unity Hub, " +
+                        "and watch the Console for the Bor update result.",
+                        "OK");
+            }
+            else if (message.IndexOf("failed", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                     message.IndexOf("could not", StringComparison.OrdinalIgnoreCase) >= 0)
                 Debug.LogWarning(message);
             else
                 Debug.Log(message);

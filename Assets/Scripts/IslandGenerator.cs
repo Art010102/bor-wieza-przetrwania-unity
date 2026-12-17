@@ -45,7 +45,16 @@ public class IslandGenerator : MonoBehaviour
 
     public static float TerrainHeightAt(float t)
     {
-        return Mathf.Lerp(PlateauHeight, SeabedHeight, Mathf.SmoothStep(0.86f, 1f, t));
+        // NOTE: Unity's Mathf.SmoothStep(from, to, t) interpolates
+        // BETWEEN from and to; it is not GLSL smoothstep(edge0, edge1, x).
+        // The previous SmoothStep(0.86f, 1f, t) therefore returned
+        // 0.86..1.0 for every t, putting the whole island at seabed
+        // height under the water (and, once props were grounded via
+        // GroundHeightAt, sinking every tree with it). Normalize t into
+        // the slope band first, then smooth.
+        float s = Mathf.Clamp01((t - 0.86f) / 0.14f);
+        s = s * s * (3f - 2f * s);
+        return Mathf.Lerp(PlateauHeight, SeabedHeight, s);
     }
 
     /// <summary>Terrain height under a world XZ point (for grounding props).</summary>

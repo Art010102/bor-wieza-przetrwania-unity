@@ -124,11 +124,12 @@ public static class UiFactory
         for (int y = 0; y < h; y++)
         {
             float t = y / (float)(h - 1); // 0 bottom, 1 top
-            // Deep forest teal, denser at the bottom, translucent at top.
+            // Deep forest teal, effectively opaque: the main menu
+            // covers the HUD, which must not show through it.
             float r = Mathf.Lerp(0.02f, 0.05f, t);
             float g = Mathf.Lerp(0.10f, 0.22f, t);
             float b = Mathf.Lerp(0.09f, 0.19f, t);
-            float a = Mathf.Lerp(0.94f, 0.55f, t);
+            float a = Mathf.Lerp(1f, 0.97f, t);
             for (int x = 0; x < w; x++)
                 px[y * w + x] = new Color(r, g, b, a);
         }

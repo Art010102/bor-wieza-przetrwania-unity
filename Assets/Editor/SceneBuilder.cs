@@ -360,34 +360,37 @@ public static class SceneBuilder
     private static void BuildMenus(Transform canvas, MenuController menu)
     {
         // Main menu: full-screen gradient overlay, big title, big rounded
-        // buttons (amber Continue is the primary action).
+        // buttons (amber Continue is the primary action). Layout fits a
+        // landscape editor Game view too: with the 1080x1920 reference
+        // and match 0.5, a 2560x1440 view shows only +-540 canvas units
+        // vertically, so the title top must stay under 540.
         GameObject main = MakeOverlay(canvas, "MainMenuPanel");
         menu.MainMenuPanel = main;
-        menu.TitleText = MakeCenterText(main.transform, "Bór: Wieża Przetrwania", new Vector2(0f, 540f),
-            new Vector2(980f, 200f), 76, TextAnchor.MiddleCenter, "TitleText");
+        menu.TitleText = MakeCenterText(main.transform, "Bór: Wieża Przetrwania", new Vector2(0f, 430f),
+            new Vector2(980f, 120f), 76, TextAnchor.MiddleCenter, "TitleText");
         menu.TitleText.fontStyle = FontStyle.Bold;
         menu.TitleText.color = UiFactory.TextWhite;
-        MakeShape(main.transform, "AccentLine", new Vector2(0f, 425f), new Vector2(240f, 7f),
+        MakeShape(main.transform, "AccentLine", new Vector2(0f, 355f), new Vector2(240f, 7f),
             UiFactory.Amber, anchor: new Vector2(0.5f, 0.5f), pivot: new Vector2(0.5f, 0.5f));
 
-        Button contBtn = MakeButton(main.transform, "Kontynuuj", new Vector2(0f, 270f), new Vector2(620f, 128f),
+        Button contBtn = MakeButton(main.transform, "Kontynuuj", new Vector2(0f, 240f), new Vector2(620f, 128f),
             centerAnchor: true, fontSize: 40, color: UiFactory.AmberSoft, labelColor: UiFactory.TextDark);
         menu.ContinueButtonText = FindLabel(contBtn);
         menu.ContinueButtonText.fontStyle = FontStyle.Bold;
         UnityEventTools.AddVoidPersistentListener(contBtn.onClick, menu.OnContinue);
-        Button newBtn = MakeButton(main.transform, "Nowa gra", new Vector2(0f, 118f), new Vector2(620f, 128f),
+        Button newBtn = MakeButton(main.transform, "Nowa gra", new Vector2(0f, 100f), new Vector2(620f, 128f),
             centerAnchor: true, fontSize: 40);
         menu.NewButtonText = FindLabel(newBtn);
         UnityEventTools.AddVoidPersistentListener(newBtn.onClick, menu.OnNewGame);
-        Button setBtn = MakeButton(main.transform, "Ustawienia", new Vector2(0f, -34f), new Vector2(620f, 128f),
+        Button setBtn = MakeButton(main.transform, "Ustawienia", new Vector2(0f, -40f), new Vector2(620f, 128f),
             centerAnchor: true, fontSize: 40);
         menu.SettingsButtonText = FindLabel(setBtn);
         UnityEventTools.AddVoidPersistentListener(setBtn.onClick, menu.OnOpenSettings);
-        Button howBtn = MakeButton(main.transform, "Jak grać", new Vector2(0f, -186f), new Vector2(620f, 128f),
+        Button howBtn = MakeButton(main.transform, "Jak grać", new Vector2(0f, -180f), new Vector2(620f, 128f),
             centerAnchor: true, fontSize: 40);
         menu.HowToButtonText = FindLabel(howBtn);
         UnityEventTools.AddVoidPersistentListener(howBtn.onClick, menu.OnOpenHowTo);
-        Button googleBtn = MakeButton(main.transform, "Google: Sign in", new Vector2(0f, -350f), new Vector2(620f, 104f),
+        Button googleBtn = MakeButton(main.transform, "Google: Sign in", new Vector2(0f, -330f), new Vector2(620f, 104f),
             centerAnchor: true, fontSize: 32, color: UiFactory.ChipTeal);
         menu.GoogleButtonText = FindLabel(googleBtn);
         UnityEventTools.AddVoidPersistentListener(googleBtn.onClick, menu.OnGoogleButton);
